@@ -700,6 +700,86 @@ function renderHeaderBannerFooter(settings) {
   }
 }
 
+function syncSeoMetadata(menu) {
+  if (!menu) return;
+  const settings = menu.settings || SEED_MENU.settings;
+  const name = settings.name || 'Shree Foodies Cafe';
+  const tagline = settings.tagline || 'Good Food · Good Mood';
+  const phone = settings.phone || '7219870156';
+  const igHandle = String(settings.instagram || 'shree.foodies').replace(/^@/, '');
+
+  document.title = `${name} — Digital Menu | Jalgaon - Muktainagar`;
+
+  const descMeta = document.querySelector('meta[name="description"]');
+  if (descMeta) {
+    descMeta.setAttribute(
+      'content',
+      `${name}, Jalgaon - Muktainagar — ${tagline}. Pure Vegetarian Chai, Snacks, Maggi, Momos, Pizzas, Rolls, Cold Drinks & Shakes.`,
+    );
+  }
+
+  if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+    const canonicalUrl = `${window.location.origin}${window.location.pathname}`;
+    let canonical = document.querySelector('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.rel = 'canonical';
+      document.head.appendChild(canonical);
+    }
+    canonical.href = canonicalUrl;
+  }
+
+  const schemaEl = document.getElementById('cafe-schema-jsonld');
+  if (schemaEl) {
+    const categories = [...(menu.categories || [])].sort(
+      (a, b) => (a.position || 0) - (b.position || 0),
+    );
+    const items = menu.items || [];
+    const schema = {
+      '@context': 'https://schema.org',
+      '@type': 'CafeOrCoffeeShop',
+      name,
+      description: `Pure Vegetarian Cafe in Muktainagar, Jalgaon — ${tagline}.`,
+      image: new URL('assets/logo.png', window.location.href).href,
+      telephone: `+91-${String(phone).replace(/\D/g, '') || '7219870156'}`,
+      priceRange: '₹',
+      currenciesAccepted: 'INR',
+      servesCuisine: ['Cafe', 'Indian', 'Snacks', 'Fast Food', 'Beverages'],
+      address: {
+        '@type': 'PostalAddress',
+        addressLocality: 'Muktainagar',
+        addressRegion: 'Jalgaon, Maharashtra',
+        addressCountry: 'IN',
+      },
+      sameAs: [`https://www.instagram.com/${encodeURIComponent(igHandle)}/`],
+      hasMenu: {
+        '@type': 'Menu',
+        name: `${name} Pure Veg Menu`,
+        hasMenuSection: categories.map((cat) => ({
+          '@type': 'MenuSection',
+          name: cat.name_en,
+          hasMenuItem: items
+            .filter((i) => i.category_id === cat.id && !i.sold_out)
+            .sort((a, b) => (a.position || 0) - (b.position || 0))
+            .map((item) => {
+              const firstPrice = String(item.price_text || '0').split('/')[0].trim();
+              return {
+                '@type': 'MenuItem',
+                name: item.name_en,
+                offers: {
+                  '@type': 'Offer',
+                  price: firstPrice,
+                  priceCurrency: 'INR',
+                },
+              };
+            }),
+        })),
+      },
+    };
+    schemaEl.textContent = JSON.stringify(schema);
+  }
+}
+
 function renderCategoryChips(categories) {
   els.categoryChips.replaceChildren();
   categories.forEach((cat, idx) => {
@@ -1134,6 +1214,9 @@ export function renderAll() {
   const query = normalizeSearchText(appState.searchQuery);
 
   renderHeaderBannerFooter(menu.settings || SEED_MENU.settings);
+  if (!appState.isEditing) {
+    syncSeoMetadata(menu);
+  }
 
   const visibleCategories = [];
   const itemsByCategory = new Map();

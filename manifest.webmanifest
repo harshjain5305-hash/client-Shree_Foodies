@@ -1,0 +1,17 @@
+{
+  "name": "Shree Foodies Cafe — Digital Menu",
+  "short_name": "Shree Foodies",
+  "description": "Good Food · Good Mood — Pure Veg Cafe in Jalgaon - Muktainagar.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#1c120d",
+  "theme_color": "#1c120d",
+  "icons": [
+    {
+      "src": "assets/logo.png",
+      "sizes": "600x600",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

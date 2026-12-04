@@ -4,13 +4,29 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#1c120d" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+  <meta name="author" content="Shree Foodies Cafe" />
+  <meta
+    name="keywords"
+    content="Shree Foodies Cafe, Muktainagar cafe, Jalgaon cafe, pure veg cafe, digital QR menu, chai, coffee, maggi, momos, pizza, rolls, cold coffee, shakes"
+  />
+  <meta name="geo.region" content="IN-MH" />
+  <meta name="geo.placename" content="Muktainagar, Jalgaon, Maharashtra" />
+  <meta name="format-detection" content="telephone=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Shree Foodies" />
+
   <title>Shree Foodies Cafe — Digital Menu | Jalgaon - Muktainagar</title>
   <meta
     name="description"
-    content="Shree Foodies Cafe, Jalgaon - Muktainagar — Good Food · Good Mood. Pure Vegetarian Chai, Snacks, Pizzas, Rolls, Cold Drinks & Shakes."
+    content="Shree Foodies Cafe, Jalgaon - Muktainagar — Good Food · Good Mood. Pure Vegetarian Chai, Snacks, Maggi, Momos, Pizzas, Rolls, Cold Drinks & Shakes."
   />
 
-  <!-- Open Graph for WhatsApp / Social Link Previews -->
+  <!-- Open Graph for WhatsApp / Facebook / Instagram Link Previews -->
+  <meta property="og:site_name" content="Shree Foodies Cafe" />
+  <meta property="og:locale" content="en_IN" />
   <meta property="og:title" content="Shree Foodies Cafe — Digital Menu" />
   <meta
     property="og:description"
@@ -18,10 +34,59 @@
   />
   <meta property="og:type" content="website" />
   <meta property="og:image" content="assets/logo.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="600" />
+  <meta property="og:image:height" content="600" />
+  <meta property="og:image:alt" content="Shree Foodies Cafe logo — Good Food · Good Mood" />
 
+  <!-- Twitter / X Card -->
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Shree Foodies Cafe — Digital Menu | Jalgaon - Muktainagar" />
+  <meta
+    name="twitter:description"
+    content="Pure Veg Chai, Snacks, Maggi, Momos, Pizzas, Rolls & Cold Coffee in Jalgaon - Muktainagar. Order via 7219870156."
+  />
+  <meta name="twitter:image" content="assets/logo.png" />
+  <meta name="twitter:image:alt" content="Shree Foodies Cafe logo" />
+
+  <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" href="assets/logo.png" />
   <link rel="apple-touch-icon" href="assets/logo.png" />
   <link rel="preload" as="image" href="assets/logo.png" />
+
+  <!-- Structured Data (Schema.org CafeOrCoffeeShop + Menu) -->
+  <script id="cafe-schema-jsonld" type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "CafeOrCoffeeShop",
+      "name": "Shree Foodies Cafe",
+      "description": "Pure Vegetarian Cafe in Muktainagar, Jalgaon serving Chai, Coffee, Snacks, Maggi, Momos, Burgers, Pizzas, Rolls, Cold Drinks, and Shakes.",
+      "image": "assets/logo.png",
+      "telephone": "+91-7219870156",
+      "priceRange": "₹",
+      "currenciesAccepted": "INR",
+      "servesCuisine": ["Cafe", "Indian", "Snacks", "Fast Food", "Beverages"],
+      "address": {
+        "@type": "PostalAddress",
+        "addressLocality": "Muktainagar",
+        "addressRegion": "Jalgaon, Maharashtra",
+        "addressCountry": "IN"
+      },
+      "sameAs": ["https://www.instagram.com/shree.foodies/"],
+      "hasMenu": {
+        "@type": "Menu",
+        "name": "Shree Foodies Cafe Pure Veg Menu",
+        "hasMenuSection": [
+          { "@type": "MenuSection", "name": "Chai & Snacks" },
+          { "@type": "MenuSection", "name": "Snacks & Bites" },
+          { "@type": "MenuSection", "name": "Pizzas" },
+          { "@type": "MenuSection", "name": "Rolls" },
+          { "@type": "MenuSection", "name": "Cold Drinks" },
+          { "@type": "MenuSection", "name": "Cold Coffee & Shakes" }
+        ]
+      }
+    }
+  </script>
 
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -576,6 +641,12 @@
 
   <!-- Toast Notifications -->
   <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <noscript>
+    <div style="padding:16px;text-align:center;color:#f6e8cf;background:#2a1b13;border-top:1px solid #f2b632;">
+      <strong>Shree Foodies Cafe</strong> — Jalgaon - Muktainagar (100% Pure Veg). Chai, Snacks, Maggi, Momos, Pizzas, Rolls, Cold Drinks &amp; Shakes. Call <a href="tel:7219870156" style="color:#ffd978;">7219870156</a> to order.
+    </div>
+  </noscript>
 
   <script type="module" src="app.js"></script>
 </body>

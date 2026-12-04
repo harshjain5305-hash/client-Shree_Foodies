@@ -9,6 +9,7 @@ const SHELL_ASSETS = [
   './app.js',
   './admin.js',
   './config.js',
+  './manifest.webmanifest',
   './assets/logo.png',
 ];
 
