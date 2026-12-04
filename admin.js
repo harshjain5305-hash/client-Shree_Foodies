@@ -590,12 +590,14 @@ function updateCardUploadBar(itemId, pct) {
   if (label) label.textContent = `Uploading ${pct}%`;
 }
 
-function animateFlipReorder(containerEl, selector, moveFn) {
+function animateFlipReorder(containerEl, selector, skipEl, moveFn) {
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const siblings = Array.from(containerEl.children).filter((el) => el.matches(selector));
+  const siblings = Array.from(containerEl.children).filter(
+    (el) => el.matches(selector) && el !== skipEl,
+  );
   if (reduced) {
     moveFn();
-    return;
+    return 0;
   }
 
   const firstRects = new Map();
@@ -603,6 +605,7 @@ function animateFlipReorder(containerEl, selector, moveFn) {
 
   moveFn();
 
+  let anyAnimated = false;
   siblings.forEach((el) => {
     const first = firstRects.get(el);
     const last = el.getBoundingClientRect();
@@ -610,27 +613,44 @@ function animateFlipReorder(containerEl, selector, moveFn) {
     const dx = first.left - last.left;
     const dy = first.top - last.top;
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    anyAnimated = true;
     el.style.transition = 'none';
     el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
   });
 
-  // Force layout before animating back to natural slot
+  if (!anyAnimated) return 0;
+
   void containerEl.offsetHeight;
 
   requestAnimationFrame(() => {
     siblings.forEach((el) => {
-      el.style.transition = 'transform 190ms cubic-bezier(0.2, 0.9, 0.3, 1)';
+      if (!el.style.transform) return;
+      el.style.transition = 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)';
       el.style.transform = '';
       window.setTimeout(() => {
         el.style.transition = '';
-      }, 210);
+      }, 220);
     });
   });
+
+  return 210;
 }
 
-function attachSmoothDragHandle({ handleEl, getItemEl, getContainerEl, selector, makeGhostEl, onCommitOrder }) {
+function attachSmoothDragHandle({
+  handleEl,
+  getItemEl,
+  getContainerEl,
+  selector,
+  verticalOnly = false,
+  makeGhostEl,
+  onCommitOrder,
+}) {
   handleEl.addEventListener('pointerdown', (startEvent) => {
-    if (startEvent.button !== undefined && startEvent.button !== 0 && startEvent.pointerType === 'mouse') {
+    if (
+      startEvent.button !== undefined &&
+      startEvent.button !== 0 &&
+      startEvent.pointerType === 'mouse'
+    ) {
       return;
     }
     const itemEl = getItemEl();
@@ -647,32 +667,87 @@ function attachSmoothDragHandle({ handleEl, getItemEl, getContainerEl, selector,
     const startRect = itemEl.getBoundingClientRect();
     const startX = startEvent.clientX;
     const startY = startEvent.clientY;
+    let lastX = startX;
+    let lastY = startY;
+    let lastSwapX = startX;
+    let lastSwapY = startY;
+    let swapLockUntil = 0;
     let moved = false;
+    let active = true;
 
     const ghost = makeGhostEl ? makeGhostEl(itemEl, startRect) : itemEl.cloneNode(true);
     ghost.classList.add('drag-ghost');
     ghost.style.left = `${startRect.left}px`;
     ghost.style.top = `${startRect.top}px`;
     ghost.style.width = `${startRect.width}px`;
+    ghost.style.transition = 'none';
     ghost.style.transform = 'translate3d(0, 0, 0) scale(1.02)';
     document.body.appendChild(ghost);
 
     itemEl.classList.add('is-drag-slot');
 
-    let rafId = null;
-    let lastX = startX;
-    let lastY = startY;
+    const tryReorderAtPoint = (clientX, clientY, isFinal = false) => {
+      const now = Date.now();
+      if (now < swapLockUntil) return;
+      if (moved && isFinal) return;
 
-    const tryReorderAtPoint = (clientX, clientY) => {
       const siblings = Array.from(containerEl.children).filter((el) => el.matches(selector));
       const fromIdx = siblings.indexOf(itemEl);
       if (fromIdx < 0) return;
+
+      if (verticalOnly) {
+        // Direction-aware edge threshold prevents unequal-height section ping-pong
+        const prevEl = fromIdx > 0 ? siblings[fromIdx - 1] : null;
+        const nextEl = fromIdx < siblings.length - 1 ? siblings[fromIdx + 1] : null;
+
+        if (prevEl && (!moved || clientY < lastSwapY - 8)) {
+          const pr = prevEl.getBoundingClientRect();
+          const triggerY = pr.bottom - Math.min(52, pr.height * 0.25);
+          if (clientY <= triggerY) {
+            moved = true;
+            lastSwapX = clientX;
+            lastSwapY = clientY;
+            const lockMs = animateFlipReorder(containerEl, selector, itemEl, () => {
+              containerEl.insertBefore(itemEl, prevEl);
+            });
+            swapLockUntil = now + Math.max(lockMs, 180);
+            return;
+          }
+        }
+
+        if (nextEl && (!moved || clientY > lastSwapY + 8)) {
+          const nr = nextEl.getBoundingClientRect();
+          const triggerY = nr.top + Math.min(52, nr.height * 0.25);
+          if (clientY >= triggerY) {
+            moved = true;
+            lastSwapX = clientX;
+            lastSwapY = clientY;
+            const lockMs = animateFlipReorder(containerEl, selector, itemEl, () => {
+              containerEl.insertBefore(itemEl, nextEl.nextSibling);
+            });
+            swapLockUntil = now + Math.max(lockMs, 180);
+          }
+        }
+        return;
+      }
+
+      // 2D grid items: require pointer inside inner 76% of target sibling + deadzone after swap
+      if (moved && Math.hypot(clientX - lastSwapX, clientY - lastSwapY) < 12) {
+        return;
+      }
 
       let targetEl = null;
       for (const sib of siblings) {
         if (sib === itemEl) continue;
         const r = sib.getBoundingClientRect();
-        if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+        const padX = isFinal ? 0 : r.width * 0.12;
+        const padY = isFinal ? 0 : r.height * 0.12;
+        if (
+          clientX >= r.left + padX &&
+          clientX <= r.right - padX &&
+          clientY >= r.top + padY &&
+          clientY <= r.bottom - padY
+        ) {
           targetEl = sib;
           break;
         }
@@ -683,37 +758,42 @@ function attachSmoothDragHandle({ handleEl, getItemEl, getContainerEl, selector,
       if (toIdx < 0 || toIdx === fromIdx) return;
 
       moved = true;
-      animateFlipReorder(containerEl, selector, () => {
+      lastSwapX = clientX;
+      lastSwapY = clientY;
+      const lockMs = animateFlipReorder(containerEl, selector, itemEl, () => {
         if (fromIdx < toIdx) {
           containerEl.insertBefore(itemEl, targetEl.nextSibling);
         } else {
           containerEl.insertBefore(itemEl, targetEl);
         }
       });
+      swapLockUntil = now + Math.max(lockMs, 180);
     };
+
+    let rafId = 0;
+    const tickFrame = () => {
+      if (!active) return;
+      const dx = verticalOnly ? 0 : lastX - startX;
+      const dy = lastY - startY;
+      ghost.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.02)`;
+
+      if (lastY < 96) {
+        window.scrollBy(0, -8);
+      } else if (lastY > window.innerHeight - 96) {
+        window.scrollBy(0, 8);
+      }
+      rafId = requestAnimationFrame(tickFrame);
+    };
+    rafId = requestAnimationFrame(tickFrame);
 
     const onMove = (moveEvent) => {
       lastX = moveEvent.clientX;
       lastY = moveEvent.clientY;
-      const dx = lastX - startX;
-      const dy = lastY - startY;
-
-      ghost.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.02)`;
-      tryReorderAtPoint(lastX, lastY);
-
-      if (!rafId) {
-        rafId = requestAnimationFrame(() => {
-          rafId = null;
-          if (lastY < 96) {
-            window.scrollBy(0, -10);
-          } else if (lastY > window.innerHeight - 96) {
-            window.scrollBy(0, 10);
-          }
-        });
-      }
+      tryReorderAtPoint(lastX, lastY, false);
     };
 
     const cleanup = () => {
+      active = false;
       if (rafId) cancelAnimationFrame(rafId);
       document.removeEventListener('pointermove', onMove);
       document.removeEventListener('pointerup', onEnd);
@@ -724,7 +804,7 @@ function attachSmoothDragHandle({ handleEl, getItemEl, getContainerEl, selector,
 
     const onEnd = (endEvent) => {
       if (endEvent && typeof endEvent.clientX === 'number') {
-        tryReorderAtPoint(endEvent.clientX, endEvent.clientY);
+        tryReorderAtPoint(endEvent.clientX, endEvent.clientY, true);
       }
       cleanup();
       if (moved) {
@@ -847,6 +927,7 @@ const adminHooks = {
       getItemEl: () => section,
       getContainerEl: () => ctx.els.menuSections,
       selector: '.menu-section',
+      verticalOnly: true,
       makeGhostEl: (secEl) => {
         const catBar = secEl.querySelector('.owner-cat-bar');
         const clone = (catBar || secEl).cloneNode(true);
