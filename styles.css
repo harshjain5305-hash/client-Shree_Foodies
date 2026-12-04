@@ -976,7 +976,29 @@ body.is-editing .hero-header {
   color: var(--gold-soft);
   font-size: 0.85rem;
   font-weight: 600;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
   text-align: center;
+}
+
+.offline-retry-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--gold);
+  background: var(--gold);
+  color: var(--bg);
+  font-weight: 800;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.offline-retry-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
 }
 
 .promo-banner {
@@ -2228,6 +2250,10 @@ body.is-editing .fab-call {
 
 .save-status-text.is-dirty {
   color: var(--gold-soft);
+}
+
+.save-status-text.is-error {
+  color: var(--danger);
 }
 
 .save-bar-buttons {

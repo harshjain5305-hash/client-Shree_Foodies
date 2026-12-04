@@ -121,29 +121,46 @@ function handleSessionExpired() {
   }
 }
 
+function toFriendlyError(err, actionLabel) {
+  if (ctx?.friendlyErrorMessage) {
+    return ctx.friendlyErrorMessage(err, actionLabel);
+  }
+  return err?.message || `Could not ${actionLabel}. Please try again.`;
+}
+
 async function callAdminJson(payload, requiresToken = true) {
   if (!isSupabaseConfigured()) {
-    throw new Error('Configure Supabase URL and anon key in config.js first.');
+    throw new Error('Supabase not configured');
   }
 
-  const res = await fetch(getFunctionUrl(), {
-    method: 'POST',
-    headers: getHeaders(requiresToken),
-    body: JSON.stringify(payload),
-  });
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 12000);
 
-  const data = await res.json().catch(() => ({}));
-  if (res.status === 401 && requiresToken) {
-    handleSessionExpired();
-    throw new Error(data.error || 'Session expired');
+  try {
+    const res = await fetch(getFunctionUrl(), {
+      method: 'POST',
+      headers: getHeaders(requiresToken),
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401 && requiresToken) {
+      handleSessionExpired();
+      const err = new Error('Your owner session expired. Please log in again.');
+      err.status = 401;
+      throw err;
+    }
+    if (!res.ok) {
+      const err = new Error(data.error || `Request failed (${res.status})`);
+      err.status = res.status;
+      err.data = data;
+      throw err;
+    }
+    return data;
+  } finally {
+    window.clearTimeout(timeoutId);
   }
-  if (!res.ok) {
-    const err = new Error(data.error || `Request failed (${res.status})`);
-    err.status = res.status;
-    err.data = data;
-    throw err;
-  }
-  return data;
 }
 
 // =========================================================
@@ -211,7 +228,7 @@ async function handleLoginSubmit(e) {
   const password = modalEls.pwInput.value;
   if (!password) {
     modalEls.loginErr.hidden = false;
-    modalEls.loginErr.textContent = 'Please enter the admin password.';
+    modalEls.loginErr.textContent = 'Please type your admin password first.';
     triggerLoginShake();
     modalEls.pwInput.focus();
     return;
@@ -221,24 +238,34 @@ async function handleLoginSubmit(e) {
   modalEls.loginSubmit.textContent = 'Checking...';
   modalEls.loginErr.hidden = true;
 
+  const slowNoticeTimer = window.setTimeout(() => {
+    modalEls.loginSubmit.textContent = 'Still checking...';
+  }, 3000);
+
   try {
     const data = await callAdminJson({ action: 'login', password }, false);
+    window.clearTimeout(slowNoticeTimer);
     saveSession(data.token, data.expiresAt);
     closeLoginModal();
     enterEditMode();
     ctx.showToast('Owner mode unlocked', 'success');
   } catch (err) {
+    window.clearTimeout(slowNoticeTimer);
     triggerLoginShake();
     if (err.status === 429) {
       showLockoutCountdown(err.data?.lockedUntil, err.data?.retryAfterSeconds);
-    } else {
+    } else if (err.status === 401) {
       const rem = err.data?.remainingAttempts;
       const suffix = typeof rem === 'number' ? ` (${rem} ${rem === 1 ? 'try' : 'tries'} left)` : '';
       modalEls.loginErr.hidden = false;
-      modalEls.loginErr.textContent = `${err.message || 'Incorrect password.'}${suffix}`;
+      modalEls.loginErr.textContent = `Wrong password. Please try again.${suffix}`;
       modalEls.pwInput.select();
+    } else {
+      modalEls.loginErr.hidden = false;
+      modalEls.loginErr.textContent = toFriendlyError(err, 'verify the password');
     }
   } finally {
+    window.clearTimeout(slowNoticeTimer);
     if (!modalEls.loginErr.textContent.includes('Try again in')) {
       modalEls.loginSubmit.disabled = false;
     }
@@ -253,6 +280,7 @@ function refreshDirtyState() {
   const dirty =
     JSON.stringify(ctx.appState.draftMenu) !== JSON.stringify(ctx.appState.savedMenu);
   adminState.isDirty = dirty;
+  modalEls.saveStatusText.classList.remove('is-error');
   modalEls.saveStatusText.textContent = dirty ? 'Unsaved changes' : 'All changes saved';
   modalEls.saveStatusText.classList.toggle('is-dirty', dirty);
   modalEls.btnDiscard.disabled = !dirty || adminState.isSaving;
@@ -509,6 +537,7 @@ function uploadCompressedPhoto(compressedFile, onProgress) {
 
     const xhr = new XMLHttpRequest();
     xhr.open('POST', getFunctionUrl(), true);
+    xhr.timeout = 35000;
     xhr.setRequestHeader('apikey', CONFIG.SUPABASE_ANON_KEY);
     xhr.setRequestHeader('Authorization', `Bearer ${CONFIG.SUPABASE_ANON_KEY}`);
     if (adminState.token) {
@@ -530,17 +559,22 @@ function uploadCompressedPhoto(compressedFile, onProgress) {
 
       if (xhr.status === 401) {
         handleSessionExpired();
-        reject(new Error(data.error || 'Session expired'));
+        const err = new Error('Your owner session expired. Please log in again.');
+        err.status = 401;
+        reject(err);
         return;
       }
       if (xhr.status >= 200 && xhr.status < 300 && data.photo_url) {
         if (onProgress) onProgress(100);
         resolve(data.photo_url);
       } else {
-        reject(new Error(data.error || `Upload failed (${xhr.status})`));
+        const err = new Error(data.error || `Upload failed (${xhr.status})`);
+        err.status = xhr.status;
+        reject(err);
       }
     };
 
+    xhr.ontimeout = () => reject(new Error('Photo upload timed out on slow internet. Please try again.'));
     xhr.onerror = () => reject(new Error('Network error while uploading photo'));
     xhr.send(formData);
   });
@@ -548,12 +582,22 @@ function uploadCompressedPhoto(compressedFile, onProgress) {
 
 async function handlePhotoSelected(item, file) {
   if (!file) return;
+  if (file.type && !file.type.startsWith('image/')) {
+    ctx.showToast('Please choose an image file (JPG, PNG, or WebP).', 'error');
+    return;
+  }
 
   adminState.uploadingItemIds.set(item.id, 5);
   ctx.renderAll();
 
   try {
-    const compressed = await compressImage(file);
+    let compressed;
+    try {
+      compressed = await compressImage(file);
+    } catch {
+      throw new Error('Could not read this photo. Try a JPG or PNG image.');
+    }
+
     adminState.uploadingItemIds.set(item.id, 12);
     updateCardUploadBar(item.id, 12);
 
@@ -574,7 +618,7 @@ async function handlePhotoSelected(item, file) {
         : `${Math.round(compressed.size / 1024)} KB`;
     ctx.showToast(`Photo ready (${sizeLabel}) — click Save changes`, 'success');
   } catch (err) {
-    ctx.showToast(err.message || 'Photo upload failed', 'error');
+    ctx.showToast(toFriendlyError(err, 'upload the photo'), 'error');
   } finally {
     adminState.uploadingItemIds.delete(item.id);
     ctx.renderAll();
@@ -1249,11 +1293,16 @@ async function handleSaveChanges() {
     ctx.renderAll();
     ctx.showToast('Menu saved!', 'success');
   } catch (err) {
-    ctx.showToast(err.message || 'Failed to save changes', 'error');
+    ctx.showToast(toFriendlyError(err, 'save your menu changes'), 'error');
+    window.setTimeout(() => {
+      modalEls.saveStatusText.textContent = 'Save failed — edits kept. Tap Save to retry.';
+      modalEls.saveStatusText.classList.add('is-error');
+    }, 0);
   } finally {
     adminState.isSaving = false;
     modalEls.btnSave.textContent = 'Save changes';
-    refreshDirtyState();
+    modalEls.btnDiscard.disabled = !adminState.isDirty;
+    modalEls.btnSave.disabled = !adminState.isDirty;
   }
 }
 
@@ -1321,7 +1370,7 @@ function loadQrLibrary() {
       };
       script.onerror = () => {
         qrLibPromise = null;
-        reject(new Error('Could not load QR library from CDN'));
+        reject(new Error('Could not load the QR code maker (check your internet connection).'));
       };
       document.head.appendChild(script);
     });
@@ -1416,7 +1465,7 @@ async function updateQrPreview() {
     await drawQrToCanvas(modalEls.qrCanvas, url, 280, modalEls.qrLogoToggle.checked);
   } catch (err) {
     modalEls.qrErr.hidden = false;
-    modalEls.qrErr.textContent = err.message || 'Could not render QR code.';
+    modalEls.qrErr.textContent = toFriendlyError(err, 'create the QR code');
   }
 }
 
@@ -1461,7 +1510,7 @@ async function downloadQrPng() {
     window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
     ctx.showToast('Downloaded 1024px QR PNG', 'success');
   } catch (err) {
-    ctx.showToast(err.message || 'QR download failed', 'error');
+    ctx.showToast(toFriendlyError(err, 'download the QR image'), 'error');
   } finally {
     modalEls.btnQrDownload.disabled = false;
     modalEls.btnQrDownload.textContent = 'Download PNG (1024px)';

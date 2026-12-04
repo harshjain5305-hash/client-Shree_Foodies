@@ -128,6 +128,7 @@ const els = {
   categoryChips: document.getElementById('category-chips'),
   offlineBanner: document.getElementById('offline-banner'),
   offlineBannerText: document.getElementById('offline-banner-text'),
+  offlineRetryBtn: document.getElementById('offline-retry-btn'),
   bannerNoteView: document.getElementById('banner-note-view'),
   bannerNoteMrView: document.getElementById('banner-note-mr-view'),
   bannerNoteInput: document.getElementById('banner-note-input'),
@@ -374,6 +375,54 @@ export function writeCachedMenu(menu) {
   } catch {}
 }
 
+export function friendlyErrorMessage(err, actionLabel = 'complete this action') {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return `No internet connection. Please turn on mobile data or Wi-Fi and try again.`;
+  }
+
+  const raw = String(err?.message || err || '');
+  const lower = raw.toLowerCase();
+  const status = err?.status;
+
+  if (err?.name === 'AbortError' || lower.includes('timed out') || lower.includes('timeout')) {
+    return `Internet is very slow and the request timed out. Please try again.`;
+  }
+
+  if (
+    lower.includes('failed to fetch') ||
+    lower.includes('networkerror') ||
+    lower.includes('load failed') ||
+    lower.includes('network error')
+  ) {
+    return `Could not connect to the server to ${actionLabel}. Please check your internet connection and try again.`;
+  }
+
+  if (status === 401) {
+    return raw || 'Your owner session expired. Please log in again.';
+  }
+
+  if (status === 404) {
+    return `The server feature was not found (404). Please check that your Supabase setup is complete.`;
+  }
+
+  if (status === 429) {
+    return raw || 'Too many wrong attempts. Please wait a few minutes before trying again.';
+  }
+
+  if (status >= 500 || lower.includes('server configuration incomplete')) {
+    if (lower.includes('server configuration incomplete')) {
+      return 'Owner password is not set on the server yet. Add ADMIN_PASSWORD in Supabase Edge Function Secrets.';
+    }
+    return 'The server is temporarily busy. Please wait a moment and try again.';
+  }
+
+  if (lower.includes('not configured')) {
+    return 'Supabase URL and key are not added in config.js yet.';
+  }
+
+  return raw || `Something went wrong while trying to ${actionLabel}. Please try again.`;
+}
+
 export async function fetchMenuFromSupabase() {
   if (!isSupabaseConfigured()) {
     throw new Error('Supabase not configured');
@@ -387,7 +436,7 @@ export async function fetchMenuFromSupabase() {
   };
 
   const controller = new AbortController();
-  const timeoutId = window.setTimeout(() => controller.abort(), 7000);
+  const timeoutId = window.setTimeout(() => controller.abort(), 10000);
 
   try {
     const [settingsRes, categoriesRes, itemsRes] = await Promise.all([
@@ -396,8 +445,11 @@ export async function fetchMenuFromSupabase() {
       fetch(`${base}/rest/v1/items?select=*&order=position.asc`, { headers, signal: controller.signal }),
     ]);
 
-    if (!settingsRes.ok || !categoriesRes.ok || !itemsRes.ok) {
-      throw new Error('Failed to fetch menu from Supabase');
+    const failedRes = [settingsRes, categoriesRes, itemsRes].find((r) => !r.ok);
+    if (failedRes) {
+      const err = new Error(`Could not load menu (error ${failedRes.status})`);
+      err.status = failedRes.status;
+      throw err;
     }
 
     const [settingsRows, categories, items] = await Promise.all([
@@ -413,9 +465,19 @@ export async function fetchMenuFromSupabase() {
   }
 }
 
-async function loadInitialMenu() {
+function showStatusBanner(message, { showRetry = false } = {}) {
+  els.offlineBannerText.textContent = message;
+  if (els.offlineRetryBtn) {
+    els.offlineRetryBtn.hidden = !showRetry;
+    els.offlineRetryBtn.disabled = false;
+    els.offlineRetryBtn.textContent = 'Retry';
+  }
+  els.offlineBanner.hidden = false;
+}
+
+async function loadInitialMenu({ fromRetry = false } = {}) {
   const cached = readCachedMenu();
-  if (cached) {
+  if (cached && !appState.savedMenu) {
     appState.savedMenu = cloneMenu(cached);
     appState.draftMenu = cloneMenu(cached);
     renderAll();
@@ -431,27 +493,51 @@ async function loadInitialMenu() {
     return;
   }
 
+  if (fromRetry && els.offlineRetryBtn) {
+    els.offlineRetryBtn.disabled = true;
+    els.offlineRetryBtn.textContent = 'Loading...';
+  }
+
+  const slowTimer = window.setTimeout(() => {
+    if (!cached || fromRetry) {
+      showStatusBanner('Internet is slow — still loading the latest menu...', { showRetry: false });
+    }
+  }, 2500);
+
   try {
     const liveMenu = await fetchMenuFromSupabase();
+    window.clearTimeout(slowTimer);
     const changed = !cached || JSON.stringify(liveMenu) !== JSON.stringify(cached);
     appState.savedMenu = cloneMenu(liveMenu);
     writeCachedMenu(liveMenu);
     els.offlineBanner.hidden = true;
     if (!appState.isEditing) {
       appState.draftMenu = cloneMenu(liveMenu);
-      if (changed) renderAll();
+      if (changed || fromRetry) renderAll();
     }
-  } catch {
+    if (fromRetry) {
+      showToast('Menu updated!', 'success');
+    }
+  } catch (err) {
+    window.clearTimeout(slowTimer);
+    const reason =
+      typeof navigator !== 'undefined' && navigator.onLine === false
+        ? 'You are offline'
+        : err?.name === 'AbortError'
+          ? 'Internet is very slow (connection timed out)'
+          : 'Could not reach the menu server';
+
     if (cached) {
-      els.offlineBannerText.textContent = 'Showing last saved menu (offline)';
-      els.offlineBanner.hidden = false;
+      showStatusBanner(`${reason} — showing your last saved menu.`, { showRetry: true });
     } else {
       const fallback = cloneMenu(SEED_MENU);
       appState.savedMenu = cloneMenu(fallback);
       appState.draftMenu = cloneMenu(fallback);
-      els.offlineBannerText.textContent = 'Could not reach server — showing standard menu';
-      els.offlineBanner.hidden = false;
+      showStatusBanner(`${reason} — showing the standard menu.`, { showRetry: true });
       renderAll();
+    }
+    if (fromRetry) {
+      showToast(friendlyErrorMessage(err, 'load the menu'), 'error');
     }
   }
 }
@@ -839,6 +925,9 @@ function createMenuCard(item, indexInCat, category) {
     img.alt = `${item.name_en}${item.name_mr ? ` (${item.name_mr})` : ''}`;
     img.loading = 'lazy';
     img.decoding = 'async';
+    img.addEventListener('error', () => {
+      img.replaceWith(createPlaceholderNode(category.icon, category.name_en));
+    });
     mediaBtn.appendChild(img);
   } else {
     mediaBtn.appendChild(createPlaceholderNode(category.icon, category.name_en));
@@ -1392,6 +1481,9 @@ function renderLightboxItem() {
     img.src = item.photo_url;
     img.alt = `${item.name_en}${item.name_mr ? ` (${item.name_mr})` : ''}`;
     img.decoding = 'async';
+    img.addEventListener('error', () => {
+      img.replaceWith(createPlaceholderNode(category?.icon, category?.name_en));
+    });
     els.lightboxMedia.appendChild(img);
   } else {
     els.lightboxMedia.appendChild(createPlaceholderNode(category?.icon, category?.name_en));
@@ -1565,6 +1657,7 @@ async function getAdminModule() {
         showConfirm,
         writeCachedMenu,
         updateStickyOffsets,
+        friendlyErrorMessage,
         seedMenu: SEED_MENU,
       });
       return mod;
@@ -1578,8 +1671,8 @@ function initOwnerTrigger() {
     try {
       const adminMod = await getAdminModule();
       adminMod.handleOwnerTrigger();
-    } catch {
-      showToast('Could not load owner tools', 'error');
+    } catch (err) {
+      showToast(friendlyErrorMessage(err, 'open owner tools'), 'error');
     }
   });
 
@@ -1589,6 +1682,47 @@ function initOwnerTrigger() {
       getAdminModule().then((mod) => mod.restoreSessionIfValid());
     }
   } catch {}
+}
+
+function initConnectivityAndErrorSafety() {
+  if (els.offlineRetryBtn) {
+    els.offlineRetryBtn.addEventListener('click', () => {
+      loadInitialMenu({ fromRetry: true });
+    });
+  }
+
+  window.addEventListener('offline', () => {
+    showStatusBanner('No internet connection — showing your saved menu.', { showRetry: true });
+  });
+
+  window.addEventListener('online', () => {
+    if (isSupabaseConfigured()) {
+      showToast('Back online — checking for menu updates...');
+      loadInitialMenu({ fromRetry: true });
+    } else {
+      els.offlineBanner.hidden = true;
+    }
+  });
+
+  let lastRuntimeErrAt = 0;
+  const notifyUnexpected = () => {
+    const now = Date.now();
+    if (now - lastRuntimeErrAt < 6000) return;
+    lastRuntimeErrAt = now;
+    showToast('Something went wrong on this page. Please refresh if needed.', 'error');
+  };
+
+  window.addEventListener('error', (e) => {
+    // Ignore third-party script load errors already handled locally (e.g. CDN QR)
+    if (e?.target && e.target.tagName === 'SCRIPT') return;
+    notifyUnexpected();
+  });
+
+  window.addEventListener('unhandledrejection', (e) => {
+    // Ignore intentional cancellation or handled network rejections
+    if (e?.reason?.name === 'AbortError') return;
+    notifyUnexpected();
+  });
 }
 
 function initSearchAndTopControls() {
@@ -1700,4 +1834,5 @@ initStickyObservers();
 initSearchAndTopControls();
 initLightboxEvents();
 initOwnerTrigger();
+initConnectivityAndErrorSafety();
 loadInitialMenu();

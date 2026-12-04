@@ -342,9 +342,10 @@
 
   <!-- Main Menu Content -->
   <main id="menu-main" class="menu-main">
-    <!-- Offline / Cache notice (shown only if Supabase failed and fallback/cache is used) -->
+    <!-- Offline / Slow-Internet / Cache notice -->
     <div id="offline-banner" class="offline-banner" role="status" hidden>
       <span id="offline-banner-text">Showing saved menu (offline mode)</span>
+      <button type="button" id="offline-retry-btn" class="offline-retry-btn" hidden>Retry</button>
     </div>
 
     <!-- Menu Search Bar -->
