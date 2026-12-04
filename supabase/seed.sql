@@ -1,4 +1,4 @@
--- Shree Foodies Cafe — Initial Menu Seed Data (Pune, India)
+-- Shree Foodies Cafe — Initial Menu Seed Data (Jalgaon - Muktainagar, India)
 -- Run once after 001_init.sql (safe to re-run: resets and inserts exact seed menu).
 
 begin;

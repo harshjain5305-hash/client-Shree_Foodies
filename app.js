@@ -97,6 +97,7 @@ export const appState = {
   selectedSizes: new Map(), // itemId -> 0 | 1
   adminHooks: null,
   activeCategoryId: null,
+  searchQuery: '',
 };
 
 const els = {
@@ -104,8 +105,12 @@ const els = {
   ownerBar: document.getElementById('owner-bar'),
   miniHeader: document.getElementById('mini-header'),
   miniCafeName: document.getElementById('mini-cafe-name'),
+  miniSearchBtn: document.getElementById('mini-search-btn'),
   miniCallLink: document.getElementById('mini-call-link'),
   heroSentinel: document.getElementById('hero-sentinel'),
+  searchInput: document.getElementById('menu-search-input'),
+  searchClearBtn: document.getElementById('menu-search-clear'),
+  searchStatus: document.getElementById('search-status'),
   cafeName: document.getElementById('cafe-name'),
   taglineView: document.getElementById('cafe-tagline-view'),
   taglineInput: document.getElementById('cafe-tagline-input'),
@@ -128,6 +133,7 @@ const els = {
   footerLine2: document.getElementById('footer-line-2'),
   footerTextInput: document.getElementById('footer-text-input'),
   ownerLoginTrigger: document.getElementById('owner-login-trigger'),
+  fabTop: document.getElementById('fab-top'),
   fabCall: document.getElementById('fab-call'),
   ownerSaveBar: document.getElementById('owner-save-bar'),
   toastRegion: document.getElementById('toast-region'),
@@ -475,6 +481,9 @@ function initStickyObservers() {
         const scrolledPast = !entry.isIntersecting && entry.boundingClientRect.top < 0;
         els.miniHeader.classList.toggle('is-visible', scrolledPast);
         els.miniHeader.setAttribute('aria-hidden', String(!scrolledPast));
+        if (els.fabTop) {
+          els.fabTop.classList.toggle('is-visible', scrolledPast);
+        }
         updateStickyOffsets();
       },
       { threshold: 0 },
@@ -851,13 +860,69 @@ export function renderAll() {
   const menu = getCurrentMenu();
   const categories = [...(menu.categories || [])].sort((a, b) => (a.position || 0) - (b.position || 0));
   const items = [...(menu.items || [])].sort((a, b) => (a.position || 0) - (b.position || 0));
+  const query = String(appState.searchQuery || '').trim().toLowerCase();
 
   renderHeaderBannerFooter(menu.settings || SEED_MENU.settings);
-  renderCategoryChips(categories);
+
+  const visibleCategories = [];
+  const itemsByCategory = new Map();
+  let matchedCount = 0;
+
+  categories.forEach((cat) => {
+    const catMatches =
+      query &&
+      (`${cat.name_en || ''} ${cat.name_mr || ''}`.toLowerCase().includes(query));
+    const catItems = items.filter((item) => {
+      if (item.category_id !== cat.id) return false;
+      if (!query || catMatches) return true;
+      const haystack = `${item.name_en || ''} ${item.name_mr || ''} ${item.price_text || ''}`.toLowerCase();
+      return haystack.includes(query);
+    });
+
+    if (!query || catItems.length > 0 || appState.isEditing) {
+      visibleCategories.push(cat);
+      itemsByCategory.set(cat.id, catItems);
+      matchedCount += catItems.length;
+    }
+  });
+
+  if (els.searchClearBtn && els.searchStatus) {
+    els.searchClearBtn.hidden = !query;
+    if (query) {
+      els.searchStatus.hidden = false;
+      els.searchStatus.textContent =
+        matchedCount === 1
+          ? 'Showing 1 matching item'
+          : `Showing ${matchedCount} matching items`;
+    } else {
+      els.searchStatus.hidden = true;
+      els.searchStatus.textContent = '';
+    }
+  }
+
+  renderCategoryChips(visibleCategories);
 
   els.menuSections.replaceChildren();
 
-  categories.forEach((cat, catIdx) => {
+  if (query && matchedCount === 0 && !appState.isEditing) {
+    const empty = document.createElement('div');
+    empty.className = 'search-empty-card';
+    const msg = document.createElement('p');
+    msg.textContent = `No items found matching "${appState.searchQuery.trim()}".`;
+    const clr = document.createElement('button');
+    clr.type = 'button';
+    clr.className = 'btn-secondary';
+    clr.textContent = 'Clear search';
+    clr.addEventListener('click', () => {
+      appState.searchQuery = '';
+      if (els.searchInput) els.searchInput.value = '';
+      renderAll();
+    });
+    empty.append(msg, clr);
+    els.menuSections.appendChild(empty);
+  }
+
+  visibleCategories.forEach((cat, catIdx) => {
     const section = document.createElement('section');
     section.className = 'menu-section';
     section.id = `cat-${cat.id}`;
@@ -865,7 +930,7 @@ export function renderAll() {
 
     // Section Header
     if (appState.isEditing && appState.adminHooks?.renderCategoryEditHeader) {
-      appState.adminHooks.renderCategoryEditHeader(section, cat, catIdx, categories.length);
+      appState.adminHooks.renderCategoryEditHeader(section, cat, catIdx, visibleCategories.length);
     } else {
       const head = document.createElement('div');
       head.className = 'section-header';
@@ -912,7 +977,7 @@ export function renderAll() {
     }
 
     // Items Grid
-    const catItems = items.filter((item) => item.category_id === cat.id);
+    const catItems = itemsByCategory.get(cat.id) || [];
     const grid = document.createElement('div');
     grid.className = 'menu-grid';
 
@@ -1159,11 +1224,55 @@ function initOwnerTrigger() {
   } catch {}
 }
 
+function initSearchAndTopControls() {
+  if (els.searchInput) {
+    els.searchInput.addEventListener('input', () => {
+      appState.searchQuery = els.searchInput.value;
+      appState.activeCategoryId = null;
+      renderAll();
+    });
+  }
+
+  if (els.searchClearBtn) {
+    els.searchClearBtn.addEventListener('click', () => {
+      appState.searchQuery = '';
+      if (els.searchInput) {
+        els.searchInput.value = '';
+        els.searchInput.focus();
+      }
+      appState.activeCategoryId = null;
+      renderAll();
+    });
+  }
+
+  if (els.miniSearchBtn) {
+    els.miniSearchBtn.addEventListener('click', () => {
+      if (!els.searchInput) return;
+      const top = Math.max(0, els.searchInput.getBoundingClientRect().top + window.scrollY - stickyOffset - 12);
+      window.scrollTo({
+        top,
+        behavior: reducedMotionQuery.matches ? 'auto' : 'smooth',
+      });
+      window.setTimeout(() => els.searchInput.focus({ preventScroll: true }), 220);
+    });
+  }
+
+  if (els.fabTop) {
+    els.fabTop.addEventListener('click', () => {
+      window.scrollTo({
+        top: 0,
+        behavior: reducedMotionQuery.matches ? 'auto' : 'smooth',
+      });
+    });
+  }
+}
+
 // =========================================================
 // BOOTSTRAP
 // =========================================================
 initSplash();
 initStickyObservers();
+initSearchAndTopControls();
 initLightboxEvents();
 initOwnerTrigger();
 loadInitialMenu();

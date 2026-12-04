@@ -1,6 +1,6 @@
 # Shree Foodies Cafe — Digital QR Menu
 
-A fast, mobile-first digital menu website for **Shree Foodies Cafe (Pune, India)** with inline Owner editing, compressed photo uploads, and a built-in table QR generator.
+A fast, mobile-first digital menu website for **Shree Foodies Cafe (Jalgaon - Muktainagar, India)** with inline Owner editing, compressed photo uploads, and a built-in table QR generator.
 
 - **Frontend:** Plain HTML + CSS + Vanilla JS (ES modules, zero build step)
 - **Backend:** Supabase (Postgres + RLS, Storage bucket `menu-photos`, and `admin` Edge Function)
@@ -35,7 +35,7 @@ A fast, mobile-first digital menu website for **Shree Foodies Cafe (Pune, India)
 
 ### 1. Create a Supabase Project
 1. Sign in to [supabase.com](https://supabase.com/) and click **New project**.
-2. Choose an organization, enter a project name (e.g., `shree-foodies-menu`), pick the **Mumbai (`ap-south-1`)** region for lowest latency in Pune, set a database password, and click **Create new project**.
+2. Choose an organization, enter a project name (e.g., `shree-foodies-menu`), pick the **Mumbai (`ap-south-1`)** region for lowest latency in Maharashtra, set a database password, and click **Create new project**.
 3. Wait ~1–2 minutes for provisioning to finish.
 
 ### 2. Run the SQL Migration & Seed Data
@@ -105,7 +105,7 @@ const DEFAULT_CONFIG = {
 
 ### 7. Generate & Print Table QR Codes
 1. Open your deployed website URL on your phone or laptop.
-2. Scroll to the bottom footer and tap **Owner**, then enter your `ADMIN_PASSWORD`.
+2. Scroll to the top of the hero header and tap **Owner**, then enter your `ADMIN_PASSWORD`.
 3. Tap **QR code** in the gold top Editing bar.
 4. Confirm the **Menu Website URL** (pre-filled with your live page URL) and keep **Include cafe logo in center** checked.
 5. Click **Download PNG (1024px)** — this downloads `shree-foodies-menu-qr.png` (high-resolution 1024×1024px, error-correction H, crisp white quiet zone).
@@ -115,7 +115,7 @@ const DEFAULT_CONFIG = {
 
 ## Owner Quick Guide (Daily Menu Updates)
 
-1. **Log in:** Scroll to the bottom of the menu, tap **Owner**, and enter your admin password. (5 wrong tries lock login for 10 minutes.)
+1. **Log in:** Tap **Owner** at the top right of the hero header and enter your admin password. (5 wrong tries lock login for 10 minutes.)
 2. **Edit text inline:** Tap any text directly on the page — cafe tagline, phone number, the *Extra Cheese* banner, category names (English + Marathi), item names, prices (use `99/149` with sizes `7"|10"` for dual sizes), or footer text.
 3. **Add or upload photos:** Tap **📷 Photo** on any item card to pick from your gallery or take a camera photo. Photos are automatically compressed on your phone (under 150 KB WebP/JPEG) before uploading.
 4. **Mark Sold out / Popular / Reorder:** Use the **Sold out** toggle, **⭐ Popular** toggle, **↑ / ↓** arrows, or **🗑** delete button on any item or category. Use **＋ Add item** or **＋ Add category** to expand the menu.

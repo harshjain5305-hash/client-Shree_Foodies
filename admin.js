@@ -259,9 +259,11 @@ function refreshDirtyState() {
 }
 
 function enterEditMode() {
-  const { appState, cloneMenu, renderAll, updateStickyOffsets } = ctx;
+  const { appState, els, cloneMenu, renderAll, updateStickyOffsets } = ctx;
   appState.draftMenu = cloneMenu(appState.savedMenu || ctx.seedMenu);
   appState.isEditing = true;
+  appState.searchQuery = '';
+  if (els.searchInput) els.searchInput.value = '';
   adminState.pendingDeletes.clear();
   adminState.newlyUploadedUrls.clear();
   document.body.classList.add('is-editing');

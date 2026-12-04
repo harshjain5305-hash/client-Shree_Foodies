@@ -4,17 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#1c120d" />
-  <title>Shree Foodies Cafe — Digital Menu | Pune</title>
+  <title>Shree Foodies Cafe — Digital Menu | Jalgaon - Muktainagar</title>
   <meta
     name="description"
-    content="Shree Foodies Cafe, Pune — Good Food · Good Mood. Pure Vegetarian Chai, Snacks, Pizzas, Rolls, Cold Drinks & Shakes."
+    content="Shree Foodies Cafe, Jalgaon - Muktainagar — Good Food · Good Mood. Pure Vegetarian Chai, Snacks, Pizzas, Rolls, Cold Drinks & Shakes."
   />
 
   <!-- Open Graph for WhatsApp / Social Link Previews -->
   <meta property="og:title" content="Shree Foodies Cafe — Digital Menu" />
   <meta
     property="og:description"
-    content="Good Food · Good Mood — Pure Veg Chai, Snacks, Pizzas, Rolls & Cold Coffee in Pune. Order via 7219870156."
+    content="Good Food · Good Mood — Pure Veg Chai, Snacks, Pizzas, Rolls & Cold Coffee in Jalgaon - Muktainagar. Order via 7219870156."
   />
   <meta property="og:type" content="website" />
   <meta property="og:image" content="assets/logo.png" />
@@ -173,18 +173,32 @@
         <img src="assets/logo.png" alt="" class="mini-logo" width="32" height="32" />
         <span id="mini-cafe-name" class="mini-title">Shree Foodies Cafe</span>
       </div>
-      <a id="mini-call-link" href="tel:7219870156" class="mini-call-pill">
-        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
-          <path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1l-2.22 2.2z" />
-        </svg>
-        <span>Call</span>
-      </a>
+      <div class="mini-actions">
+        <button type="button" id="mini-search-btn" class="mini-icon-btn" aria-label="Search menu">
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+            <path fill="currentColor" d="M10.5 3a7.5 7.5 0 0 1 5.96 12.04l4.25 4.25a1 1 0 1 1-1.42 1.42l-4.25-4.25A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z" />
+          </svg>
+        </button>
+        <a id="mini-call-link" href="tel:7219870156" class="mini-call-pill">
+          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+            <path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1l-2.22 2.2z" />
+          </svg>
+          <span>Call</span>
+        </a>
+      </div>
     </div>
   </div>
 
   <!-- Compact Hero Header -->
   <header id="hero-header" class="hero-header">
     <div class="hero-inner">
+      <div class="hero-top-row">
+        <span class="veg-chip">Pure Veg · Jalgaon - Muktainagar</span>
+        <button type="button" id="owner-login-trigger" class="owner-link owner-top-btn">
+          Owner
+        </button>
+      </div>
+
       <div class="hero-logo-wrap">
         <img
           src="assets/logo.png"
@@ -196,9 +210,6 @@
       </div>
 
       <div class="hero-copy">
-        <div class="hero-badges-row">
-          <span class="veg-chip">Pure Veg · Pune</span>
-        </div>
         <h1 id="cafe-name" class="hero-title">Shree Foodies Cafe</h1>
         <p id="cafe-tagline-view" class="hero-tagline">Good Food · Good Mood</p>
         <input
@@ -265,6 +276,33 @@
       <span id="offline-banner-text">Showing saved menu (offline mode)</span>
     </div>
 
+    <!-- Menu Search Bar -->
+    <section class="search-wrap" aria-label="Search menu">
+      <div class="search-box">
+        <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <path fill="currentColor" d="M10.5 3a7.5 7.5 0 0 1 5.96 12.04l4.25 4.25a1 1 0 1 1-1.42 1.42l-4.25-4.25A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z" />
+        </svg>
+        <input
+          id="menu-search-input"
+          class="search-input"
+          type="search"
+          placeholder="Search chai, maggi, pizza, shake..."
+          autocomplete="off"
+          aria-label="Search menu items"
+        />
+        <button
+          type="button"
+          id="menu-search-clear"
+          class="search-clear-btn"
+          aria-label="Clear search"
+          hidden
+        >
+          ✕
+        </button>
+      </div>
+      <p id="search-status" class="search-status" role="status" hidden></p>
+    </section>
+
     <!-- Extra Cheese Banner -->
     <section id="promo-banner" class="promo-banner" aria-label="Add-on note">
       <span class="promo-icon" aria-hidden="true">🧀</span>
@@ -320,12 +358,22 @@
       <div class="footer-meta">
         <span>100% Pure Vegetarian</span>
         <span aria-hidden="true">·</span>
-        <span>Pune</span>
-        <span aria-hidden="true">·</span>
-        <button type="button" id="owner-login-trigger" class="owner-link">Owner</button>
+        <span>Jalgaon - Muktainagar</span>
       </div>
     </div>
   </footer>
+
+  <!-- Floating Scroll-to-Top Button -->
+  <button
+    type="button"
+    id="fab-top"
+    class="fab-top"
+    aria-label="Scroll to top"
+  >
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <path fill="currentColor" d="M12 5.4l-6.3 6.3a1 1 0 0 0 1.4 1.4L11 9.2V19a1 1 0 1 0 2 0V9.2l3.9 3.9a1 1 0 0 0 1.4-1.4L12 5.4z" />
+    </svg>
+  </button>
 
   <!-- Floating Call-to-Order Button -->
   <a id="fab-call" href="tel:7219870156" class="fab-call" aria-label="Call to order 7219870156">
