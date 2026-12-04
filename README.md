@@ -48,7 +48,7 @@ A fast, mobile-first digital menu website for **Shree Foodies Cafe (Jalgaon - Mu
 ### 3. Verify the Storage Bucket (`menu-photos`)
 1. Go to **Storage** in the Supabase Dashboard.
 2. Confirm the `menu-photos` bucket exists and has **Public** enabled (created automatically by `001_init.sql`).
-   - If you ever need to create it manually in the dashboard: click **New bucket**, name it `menu-photos`, toggle **Public bucket** ON, set file size limit to `1 MB`, and allow `image/webp`, `image/jpeg`, `image/png`.
+   - If you ever need to create it manually in the dashboard: click **New bucket**, name it `menu-photos`, toggle **Public bucket** ON, set file size limit to `2 MB`, and allow `image/webp`, `image/jpeg`, `image/png`.
 
 ### 4. Deploy the `admin` Edge Function & Set `ADMIN_PASSWORD`
 Install the [Supabase CLI](https://supabase.com/docs/guides/cli) if you haven't already, then run these commands from the project folder:
@@ -117,6 +117,6 @@ const DEFAULT_CONFIG = {
 
 1. **Log in:** Tap **Owner** at the top right of the hero header and enter your admin password. (5 wrong tries lock login for 10 minutes.)
 2. **Edit text inline:** Tap any text directly on the page — cafe tagline, phone number, the *Extra Cheese* banner, category names (English + Marathi), item names, prices (use `99/149` with sizes `7"|10"` for dual sizes), or footer text.
-3. **Add or upload photos:** Tap **📷 Photo** on any item card to pick from your gallery or take a camera photo. Photos are automatically compressed on your phone (under 150 KB WebP/JPEG) before uploading.
+3. **Add or upload photos:** Tap **📷 Photo** on any item card to pick from your gallery or take a camera photo. Photos of any size are automatically compressed on your phone (high-quality WebP/JPEG strictly under 2 MB) before uploading.
 4. **Mark Sold out / Popular / Reorder:** Use the **Sold out** toggle, **⭐ Popular** toggle, **↑ / ↓** arrows, or **🗑** delete button on any item or category. Use **＋ Add item** or **＋ Add category** to expand the menu.
 5. **Save changes:** Tap **Save changes** in the bottom bar to publish everything in one atomic update. Customers see updates on their next page load. Tap **Discard** to undo unsaved edits, or **Logout** when finished.

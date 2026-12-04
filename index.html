@@ -31,12 +31,18 @@
     rel="stylesheet"
   />
 
-  <!-- Skip splash immediately on returning session or reduced-motion preference -->
+  <!-- Skip splash only on page reload or reduced-motion preference (plays on every site visit) -->
   <script>
     (function () {
       try {
         var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (sessionStorage.getItem('sfc_splash_seen') === '1' || reduced) {
+        var navEntry = window.performance && window.performance.getEntriesByType
+          ? window.performance.getEntriesByType('navigation')[0]
+          : null;
+        var isReload = navEntry
+          ? navEntry.type === 'reload'
+          : (window.performance && window.performance.navigation && window.performance.navigation.type === 1);
+        if (isReload || reduced) {
           document.documentElement.classList.add('skip-splash');
         }
       } catch (_) {}

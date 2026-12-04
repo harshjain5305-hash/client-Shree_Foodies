@@ -5,7 +5,7 @@ const TOKEN_TTL_SECONDS = 8 * 60 * 60; // 8 hours
 const MAX_ATTEMPTS = 5;
 const WINDOW_MS = 10 * 60 * 1000; // 10 minutes
 const LOCKOUT_MS = 10 * 60 * 1000; // 10 minutes
-const MAX_UPLOAD_BYTES = 512 * 1024; // 512 KB hard cap (client targets <= 150 KB)
+const MAX_UPLOAD_BYTES = 2 * 1024 * 1024; // 2 MB hard cap (client compresses all uploads <= 2 MB)
 
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',

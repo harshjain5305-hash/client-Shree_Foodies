@@ -1,7 +1,6 @@
 import { CONFIG, isSupabaseConfigured } from './config.js';
 
 const CACHE_KEY = 'sfc_menu_cache_v1';
-const SPLASH_KEY = 'sfc_splash_seen';
 const ADMIN_TOKEN_KEY = 'sfc_admin_token';
 
 // Exact Seed Data fallback (used only when unconfigured or offline with empty cache)
@@ -303,23 +302,25 @@ function createPlaceholderNode(categoryIcon, categoryName) {
 // =========================================================
 // SPLASH SCREEN
 // =========================================================
+function isPageReload() {
+  try {
+    const navEntry = window.performance?.getEntriesByType?.('navigation')?.[0];
+    if (navEntry) return navEntry.type === 'reload';
+    if (window.performance?.navigation) return window.performance.navigation.type === 1;
+  } catch {}
+  return false;
+}
+
 function initSplash() {
   const splash = els.splash;
   if (!splash) return;
 
-  const alreadySeen = (() => {
-    try {
-      return sessionStorage.getItem(SPLASH_KEY) === '1';
-    } catch {
-      return false;
-    }
-  })();
-
-  if (alreadySeen || reducedMotionQuery.matches || document.documentElement.classList.contains('skip-splash')) {
+  if (
+    isPageReload() ||
+    reducedMotionQuery.matches ||
+    document.documentElement.classList.contains('skip-splash')
+  ) {
     splash.classList.add('is-done');
-    try {
-      sessionStorage.setItem(SPLASH_KEY, '1');
-    } catch {}
     return;
   }
 
@@ -327,9 +328,6 @@ function initSplash() {
   const finishSplash = () => {
     if (closed) return;
     closed = true;
-    try {
-      sessionStorage.setItem(SPLASH_KEY, '1');
-    } catch {}
     splash.classList.add('is-leaving');
     window.setTimeout(() => {
       splash.classList.add('is-done');
@@ -411,27 +409,35 @@ export async function fetchMenuFromSupabase() {
 }
 
 async function loadInitialMenu() {
-  if (!isSupabaseConfigured()) {
-    const cached = readCachedMenu();
-    const menu = cached || cloneMenu(SEED_MENU);
-    appState.savedMenu = cloneMenu(menu);
-    appState.draftMenu = cloneMenu(menu);
+  const cached = readCachedMenu();
+  if (cached) {
+    appState.savedMenu = cloneMenu(cached);
+    appState.draftMenu = cloneMenu(cached);
     renderAll();
+  }
+
+  if (!isSupabaseConfigured()) {
+    if (!cached) {
+      const menu = cloneMenu(SEED_MENU);
+      appState.savedMenu = cloneMenu(menu);
+      appState.draftMenu = cloneMenu(menu);
+      renderAll();
+    }
     return;
   }
 
   try {
     const liveMenu = await fetchMenuFromSupabase();
+    const changed = !cached || JSON.stringify(liveMenu) !== JSON.stringify(cached);
     appState.savedMenu = cloneMenu(liveMenu);
-    appState.draftMenu = cloneMenu(liveMenu);
     writeCachedMenu(liveMenu);
     els.offlineBanner.hidden = true;
-    renderAll();
+    if (!appState.isEditing) {
+      appState.draftMenu = cloneMenu(liveMenu);
+      if (changed) renderAll();
+    }
   } catch {
-    const cached = readCachedMenu();
     if (cached) {
-      appState.savedMenu = cloneMenu(cached);
-      appState.draftMenu = cloneMenu(cached);
       els.offlineBannerText.textContent = 'Showing last saved menu (offline)';
       els.offlineBanner.hidden = false;
     } else {
@@ -440,8 +446,8 @@ async function loadInitialMenu() {
       appState.draftMenu = cloneMenu(fallback);
       els.offlineBannerText.textContent = 'Could not reach server — showing standard menu';
       els.offlineBanner.hidden = false;
+      renderAll();
     }
-    renderAll();
   }
 }
 
@@ -457,8 +463,8 @@ const sectionVisMap = new Map();
 
 function updateStickyOffsets() {
   const ownerH = els.ownerBar.hidden ? 0 : els.ownerBar.offsetHeight;
-  const miniVisible = els.miniHeader.classList.contains('is-visible');
-  const miniH = els.miniHeader.offsetHeight || 0;
+  const miniVisible = !appState.isEditing && els.miniHeader.classList.contains('is-visible');
+  const miniH = !appState.isEditing ? (els.miniHeader.offsetHeight || 0) : 0;
   const catH = els.categoryBar.offsetHeight || 0;
 
   document.documentElement.style.setProperty('--owner-bar-h', `${ownerH}px`);
@@ -1267,9 +1273,21 @@ function initSearchAndTopControls() {
   }
 }
 
+function registerServiceWorker() {
+  if (
+    'serviceWorker' in navigator &&
+    (window.location.protocol === 'https:' || window.location.protocol === 'http:')
+  ) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+}
+
 // =========================================================
 // BOOTSTRAP
 // =========================================================
+registerServiceWorker();
 initSplash();
 initStickyObservers();
 initSearchAndTopControls();

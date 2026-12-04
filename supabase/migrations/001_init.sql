@@ -190,12 +190,12 @@ values (
   'menu-photos',
   'menu-photos',
   true,
-  1048576,
+  2097152,
   array['image/webp', 'image/jpeg', 'image/png']
 )
 on conflict (id) do update set
   public = true,
-  file_size_limit = 1048576,
+  file_size_limit = 2097152,
   allowed_mime_types = array['image/webp', 'image/jpeg', 'image/png'];
 
 drop policy if exists "Public read menu-photos" on storage.objects;

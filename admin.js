@@ -3,8 +3,9 @@ import { CONFIG, isSupabaseConfigured } from './config.js';
 const ADMIN_TOKEN_KEY = 'sfc_admin_token';
 const ADMIN_EXP_KEY = 'sfc_admin_exp';
 const QR_CDN_URL = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
-const MAX_EDGE_PX = 1000;
-const TARGET_PHOTO_BYTES = 150 * 1024;
+const MAX_EDGE_PX = 1280;
+const TARGET_PHOTO_BYTES = Math.floor(1.9 * 1024 * 1024); // High quality while safely under 2 MB
+const HARD_MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 
 let ctx = null;
 let tokenExpiryTimer = null;
@@ -471,16 +472,20 @@ async function compressImage(file) {
     return canvasToBlob(canvas, 'image/jpeg', quality);
   };
 
-  let bestBlob = await renderAtScale(MAX_EDGE_PX, 'image/webp', 0.8);
-  const qualities = [0.72, 0.62, 0.52, 0.42];
+  let bestBlob = await renderAtScale(MAX_EDGE_PX, 'image/webp', 0.86);
+  const qualities = [0.8, 0.74, 0.68, 0.6, 0.52];
   for (const q of qualities) {
     if (bestBlob && bestBlob.size <= TARGET_PHOTO_BYTES) break;
     bestBlob = await renderAtScale(MAX_EDGE_PX, bestBlob?.type || 'image/webp', q);
   }
 
-  for (const edge of [820, 680]) {
-    if (bestBlob && bestBlob.size <= TARGET_PHOTO_BYTES) break;
-    bestBlob = await renderAtScale(edge, bestBlob?.type || 'image/webp', 0.58);
+  for (const edge of [1024, 860, 720]) {
+    if (bestBlob && bestBlob.size <= HARD_MAX_PHOTO_BYTES) break;
+    bestBlob = await renderAtScale(edge, bestBlob?.type || 'image/webp', 0.68);
+  }
+
+  if (bestBlob && bestBlob.size > HARD_MAX_PHOTO_BYTES) {
+    bestBlob = await renderAtScale(640, bestBlob.type || 'image/webp', 0.56);
   }
 
   if (typeof source.close === 'function') {
@@ -563,7 +568,11 @@ async function handlePhotoSelected(item, file) {
     adminState.newlyUploadedUrls.add(publicUrl);
     item.photo_url = publicUrl;
     refreshDirtyState();
-    ctx.showToast(`Photo ready (${Math.round(compressed.size / 1024)} KB) — click Save changes`, 'success');
+    const sizeLabel =
+      compressed.size >= 1024 * 1024
+        ? `${(compressed.size / (1024 * 1024)).toFixed(2)} MB`
+        : `${Math.round(compressed.size / 1024)} KB`;
+    ctx.showToast(`Photo ready (${sizeLabel}) — click Save changes`, 'success');
   } catch (err) {
     ctx.showToast(err.message || 'Photo upload failed', 'error');
   } finally {
