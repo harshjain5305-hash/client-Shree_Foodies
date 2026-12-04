@@ -590,6 +590,178 @@ function updateCardUploadBar(itemId, pct) {
   if (label) label.textContent = `Uploading ${pct}%`;
 }
 
+function animateFlipReorder(containerEl, selector, moveFn) {
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const siblings = Array.from(containerEl.children).filter((el) => el.matches(selector));
+  if (reduced) {
+    moveFn();
+    return;
+  }
+
+  const firstRects = new Map();
+  siblings.forEach((el) => firstRects.set(el, el.getBoundingClientRect()));
+
+  moveFn();
+
+  siblings.forEach((el) => {
+    const first = firstRects.get(el);
+    const last = el.getBoundingClientRect();
+    if (!first || !last) return;
+    const dx = first.left - last.left;
+    const dy = first.top - last.top;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    el.style.transition = 'none';
+    el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+  });
+
+  // Force layout before animating back to natural slot
+  void containerEl.offsetHeight;
+
+  requestAnimationFrame(() => {
+    siblings.forEach((el) => {
+      el.style.transition = 'transform 190ms cubic-bezier(0.2, 0.9, 0.3, 1)';
+      el.style.transform = '';
+      window.setTimeout(() => {
+        el.style.transition = '';
+      }, 210);
+    });
+  });
+}
+
+function attachSmoothDragHandle({ handleEl, getItemEl, getContainerEl, selector, makeGhostEl, onCommitOrder }) {
+  handleEl.addEventListener('pointerdown', (startEvent) => {
+    if (startEvent.button !== undefined && startEvent.button !== 0 && startEvent.pointerType === 'mouse') {
+      return;
+    }
+    const itemEl = getItemEl();
+    const containerEl = getContainerEl();
+    if (!itemEl || !containerEl) return;
+
+    startEvent.preventDefault();
+    startEvent.stopPropagation();
+
+    try {
+      handleEl.setPointerCapture?.(startEvent.pointerId);
+    } catch {}
+
+    const startRect = itemEl.getBoundingClientRect();
+    const startX = startEvent.clientX;
+    const startY = startEvent.clientY;
+    let moved = false;
+
+    const ghost = makeGhostEl ? makeGhostEl(itemEl, startRect) : itemEl.cloneNode(true);
+    ghost.classList.add('drag-ghost');
+    ghost.style.left = `${startRect.left}px`;
+    ghost.style.top = `${startRect.top}px`;
+    ghost.style.width = `${startRect.width}px`;
+    ghost.style.transform = 'translate3d(0, 0, 0) scale(1.02)';
+    document.body.appendChild(ghost);
+
+    itemEl.classList.add('is-drag-slot');
+
+    let rafId = null;
+    let lastX = startX;
+    let lastY = startY;
+
+    const tryReorderAtPoint = (clientX, clientY) => {
+      const siblings = Array.from(containerEl.children).filter((el) => el.matches(selector));
+      const fromIdx = siblings.indexOf(itemEl);
+      if (fromIdx < 0) return;
+
+      let targetEl = null;
+      for (const sib of siblings) {
+        if (sib === itemEl) continue;
+        const r = sib.getBoundingClientRect();
+        if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+          targetEl = sib;
+          break;
+        }
+      }
+
+      if (!targetEl) return;
+      const toIdx = siblings.indexOf(targetEl);
+      if (toIdx < 0 || toIdx === fromIdx) return;
+
+      moved = true;
+      animateFlipReorder(containerEl, selector, () => {
+        if (fromIdx < toIdx) {
+          containerEl.insertBefore(itemEl, targetEl.nextSibling);
+        } else {
+          containerEl.insertBefore(itemEl, targetEl);
+        }
+      });
+    };
+
+    const onMove = (moveEvent) => {
+      lastX = moveEvent.clientX;
+      lastY = moveEvent.clientY;
+      const dx = lastX - startX;
+      const dy = lastY - startY;
+
+      ghost.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.02)`;
+      tryReorderAtPoint(lastX, lastY);
+
+      if (!rafId) {
+        rafId = requestAnimationFrame(() => {
+          rafId = null;
+          if (lastY < 96) {
+            window.scrollBy(0, -10);
+          } else if (lastY > window.innerHeight - 96) {
+            window.scrollBy(0, 10);
+          }
+        });
+      }
+    };
+
+    const cleanup = () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onEnd);
+      document.removeEventListener('pointercancel', onEnd);
+      ghost.remove();
+      itemEl.classList.remove('is-drag-slot');
+    };
+
+    const onEnd = (endEvent) => {
+      if (endEvent && typeof endEvent.clientX === 'number') {
+        tryReorderAtPoint(endEvent.clientX, endEvent.clientY);
+      }
+      cleanup();
+      if (moved) {
+        const finalOrder = Array.from(containerEl.children).filter((el) => el.matches(selector));
+        onCommitOrder(finalOrder);
+      }
+    };
+
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', onEnd);
+    document.addEventListener('pointercancel', onEnd);
+  });
+}
+
+function commitCategoryOrder(orderedSectionEls) {
+  const idOrder = orderedSectionEls.map((el) => el.dataset.categoryId).filter(Boolean);
+  const posMap = new Map(idOrder.map((id, idx) => [id, idx + 1]));
+  ctx.appState.draftMenu.categories.forEach((c) => {
+    if (posMap.has(c.id)) c.position = posMap.get(c.id);
+  });
+  ctx.appState.draftMenu.categories.sort((a, b) => (a.position || 0) - (b.position || 0));
+  refreshDirtyState();
+  ctx.renderAll();
+}
+
+function commitItemOrder(categoryId, orderedCardEls) {
+  const idOrder = orderedCardEls.map((el) => el.dataset.itemId).filter(Boolean);
+  const posMap = new Map(idOrder.map((id, idx) => [id, idx + 1]));
+  ctx.appState.draftMenu.items.forEach((item) => {
+    if (item.category_id === categoryId && posMap.has(item.id)) {
+      item.position = posMap.get(item.id);
+    }
+  });
+  refreshDirtyState();
+  ctx.renderAll();
+}
+
 // =========================================================
 // ADMIN INLINE DOM HOOKS (CALLED BY app.js IN EDIT MODE)
 // =========================================================
@@ -665,6 +837,25 @@ const adminHooks = {
     leftGroup.style.display = 'flex';
     leftGroup.style.gap = '6px';
 
+    const dragBtn = document.createElement('button');
+    dragBtn.type = 'button';
+    dragBtn.className = 'mini-action-btn drag-handle-btn';
+    dragBtn.textContent = '⋮⋮';
+    dragBtn.setAttribute('aria-label', `Drag to reorder ${cat.name_en || 'category'}`);
+    attachSmoothDragHandle({
+      handleEl: dragBtn,
+      getItemEl: () => section,
+      getContainerEl: () => ctx.els.menuSections,
+      selector: '.menu-section',
+      makeGhostEl: (secEl) => {
+        const catBar = secEl.querySelector('.owner-cat-bar');
+        const clone = (catBar || secEl).cloneNode(true);
+        clone.style.background = 'var(--surface-raised)';
+        return clone;
+      },
+      onCommitOrder: commitCategoryOrder,
+    });
+
     const numSpan = document.createElement('span');
     numSpan.className = 'section-num';
     numSpan.textContent = String(catIdx + 1).padStart(2, '0');
@@ -685,7 +876,7 @@ const adminHooks = {
     downBtn.setAttribute('aria-label', `Move ${cat.name_en} down`);
     downBtn.addEventListener('click', () => moveCategory(cat.id, 1));
 
-    leftGroup.append(numSpan, upBtn, downBtn);
+    leftGroup.append(dragBtn, numSpan, upBtn, downBtn);
 
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
@@ -855,6 +1046,19 @@ const adminHooks = {
     const orderRow = document.createElement('div');
     orderRow.className = 'owner-item-order-row';
 
+    const dragBtn = document.createElement('button');
+    dragBtn.type = 'button';
+    dragBtn.className = 'mini-action-btn drag-handle-btn';
+    dragBtn.textContent = '⋮⋮';
+    dragBtn.setAttribute('aria-label', `Drag to reorder ${item.name_en}`);
+    attachSmoothDragHandle({
+      handleEl: dragBtn,
+      getItemEl: () => orderRow.closest('.menu-card'),
+      getContainerEl: () => orderRow.closest('.menu-grid'),
+      selector: '.menu-card',
+      onCommitOrder: (orderedCards) => commitItemOrder(category.id, orderedCards),
+    });
+
     const upBtn = document.createElement('button');
     upBtn.type = 'button';
     upBtn.className = 'mini-action-btn';
@@ -878,7 +1082,7 @@ const adminHooks = {
     delBtn.setAttribute('aria-label', `Delete ${item.name_en}`);
     delBtn.addEventListener('click', () => deleteItemWithConfirm(item));
 
-    orderRow.append(upBtn, downBtn, delBtn);
+    orderRow.append(dragBtn, upBtn, downBtn, delBtn);
 
     form.append(enInput, mrInput, priceGrid, toggles, orderRow);
     body.appendChild(form);

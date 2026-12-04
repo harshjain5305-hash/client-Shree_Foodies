@@ -292,6 +292,10 @@
           id="menu-search-input"
           class="search-input"
           type="search"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded="false"
+          aria-controls="search-suggestions"
           placeholder="Search chai, maggi, pizza, shake..."
           autocomplete="off"
           aria-label="Search menu items"
@@ -306,6 +310,13 @@
           ✕
         </button>
       </div>
+      <ul
+        id="search-suggestions"
+        class="search-suggestions"
+        role="listbox"
+        aria-label="Search suggestions"
+        hidden
+      ></ul>
       <p id="search-status" class="search-status" role="status" hidden></p>
     </section>
 

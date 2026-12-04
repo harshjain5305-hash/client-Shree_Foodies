@@ -97,6 +97,9 @@ export const appState = {
   adminHooks: null,
   activeCategoryId: null,
   searchQuery: '',
+  suggestionsOpen: false,
+  suggestionActiveIdx: -1,
+  currentSuggestions: [],
 };
 
 const els = {
@@ -107,8 +110,10 @@ const els = {
   miniSearchBtn: document.getElementById('mini-search-btn'),
   miniCallLink: document.getElementById('mini-call-link'),
   heroSentinel: document.getElementById('hero-sentinel'),
+  searchWrap: document.querySelector('.search-wrap'),
   searchInput: document.getElementById('menu-search-input'),
   searchClearBtn: document.getElementById('menu-search-clear'),
+  searchSuggestions: document.getElementById('search-suggestions'),
   searchStatus: document.getElementById('search-status'),
   cafeName: document.getElementById('cafe-name'),
   taglineView: document.getElementById('cafe-tagline-view'),
@@ -862,35 +867,308 @@ function createMenuCard(item, indexInCat, category) {
   return card;
 }
 
+// =========================================================
+// FUZZY SEARCH & SUGGESTION LIST (UP TO 5)
+// =========================================================
+function normalizeSearchText(str) {
+  return String(str || '')
+    .toLowerCase()
+    .replace(/['"`]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function boundedEditDistance(a, b, maxDist) {
+  const la = a.length;
+  const lb = b.length;
+  if (Math.abs(la - lb) > maxDist) return maxDist + 1;
+  if (a === b) return 0;
+
+  let prev = new Array(lb + 1);
+  let curr = new Array(lb + 1);
+  for (let j = 0; j <= lb; j++) prev[j] = j;
+
+  for (let i = 1; i <= la; i++) {
+    curr[0] = i;
+    let rowMin = curr[0];
+    const ca = a.charCodeAt(i - 1);
+    for (let j = 1; j <= lb; j++) {
+      const cost = ca === b.charCodeAt(j - 1) ? 0 : 1;
+      let val = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+      curr[j] = val;
+      if (val < rowMin) rowMin = val;
+    }
+    if (rowMin > maxDist) return maxDist + 1;
+    const tmp = prev;
+    prev = curr;
+    curr = tmp;
+  }
+  return prev[lb];
+}
+
+function fuzzySubsequenceSpan(needle, haystack) {
+  let ni = 0;
+  let firstIdx = -1;
+  for (let hi = 0; hi < haystack.length && ni < needle.length; hi++) {
+    if (haystack[hi] === needle[ni]) {
+      if (firstIdx === -1) firstIdx = hi;
+      ni++;
+      if (ni === needle.length) {
+        return hi - firstIdx + 1;
+      }
+    }
+  }
+  return -1;
+}
+
+function fuzzyWordScore(qWord, tWord) {
+  if (!qWord || !tWord) return 0;
+  if (tWord === qWord) return 120;
+  if (tWord.startsWith(qWord)) return 98 + Math.min(14, qWord.length * 2);
+  if (tWord.includes(qWord)) return 76;
+
+  if (qWord.length >= 2) {
+    const span = fuzzySubsequenceSpan(qWord, tWord);
+    if (span > 0 && span <= Math.max(qWord.length + 3, Math.ceil(qWord.length * 2.2))) {
+      return Math.max(36, 62 - (span - qWord.length) * 4);
+    }
+  }
+
+  const maxDist = qWord.length >= 6 ? 2 : qWord.length >= 3 ? 1 : 0;
+  if (maxDist > 0) {
+    const dist = boundedEditDistance(qWord, tWord, maxDist);
+    if (dist <= maxDist) {
+      return 66 - dist * 18;
+    }
+    // Also check edit distance against prefix slice of longer words (e.g. "piza" vs "pizzas")
+    if (tWord.length > qWord.length) {
+      const prefDist = boundedEditDistance(qWord, tWord.slice(0, qWord.length), maxDist);
+      if (prefDist <= maxDist) {
+        return 60 - prefDist * 18;
+      }
+    }
+  }
+  return 0;
+}
+
+function scoreMenuItem(rawQuery, item, category) {
+  const q = normalizeSearchText(rawQuery);
+  if (!q) return 0;
+
+  const en = normalizeSearchText(item.name_en);
+  const mr = normalizeSearchText(item.name_mr);
+  const catText = normalizeSearchText(`${category?.name_en || ''} ${category?.name_mr || ''}`);
+  const price = normalizeSearchText(item.price_text);
+
+  if (en === q) return 220;
+  if (en.startsWith(q)) return 185;
+  if (en.includes(q)) return 155;
+  if (mr && mr.includes(q)) return 145;
+  if (price && price === q) return 120;
+
+  const qWords = q.split(' ').filter(Boolean);
+  const itemWords = `${en} ${mr}`.split(' ').filter(Boolean);
+  const catWords = catText.split(' ').filter(Boolean);
+
+  let total = 0;
+  for (const qw of qWords) {
+    let bestWord = 0;
+    for (const tw of itemWords) {
+      const s = fuzzyWordScore(qw, tw);
+      if (s > bestWord) bestWord = s;
+    }
+    if (bestWord === 0) {
+      for (const cw of catWords) {
+        const s = Math.round(fuzzyWordScore(qw, cw) * 0.65);
+        if (s > bestWord) bestWord = s;
+      }
+    }
+    if (bestWord === 0) return 0;
+    total += bestWord;
+  }
+
+  // Subsequence across joined English name (handles "colcofe" -> "cold coffee")
+  const joinedEn = en.replace(/\s+/g, '');
+  const joinedQ = q.replace(/\s+/g, '');
+  if (total === 0 && joinedQ.length >= 3) {
+    const span = fuzzySubsequenceSpan(joinedQ, joinedEn);
+    if (span > 0 && span <= joinedQ.length * 2.2) {
+      total = 48;
+    }
+  }
+
+  return total > 0 ? total + (item.popular ? 4 : 0) : 0;
+}
+
+function closeSearchSuggestions() {
+  appState.suggestionsOpen = false;
+  appState.suggestionActiveIdx = -1;
+  if (els.searchSuggestions) els.searchSuggestions.hidden = true;
+  if (els.searchInput) els.searchInput.setAttribute('aria-expanded', 'false');
+}
+
+function selectSearchSuggestion(entry) {
+  if (!entry) return;
+  const { item } = entry;
+  appState.searchQuery = item.name_en;
+  if (els.searchInput) {
+    els.searchInput.value = item.name_en;
+  }
+  closeSearchSuggestions();
+  appState.activeCategoryId = item.category_id;
+  renderAll();
+
+  requestAnimationFrame(() => {
+    const card = els.menuSections.querySelector(`.menu-card[data-item-id="${item.id}"]`);
+    if (card) {
+      const top = Math.max(0, card.getBoundingClientRect().top + window.scrollY - stickyOffset - 16);
+      window.scrollTo({
+        top,
+        behavior: reducedMotionQuery.matches ? 'auto' : 'smooth',
+      });
+      card.classList.add('is-search-target');
+      window.setTimeout(() => card.classList.remove('is-search-target'), 1800);
+    }
+  });
+}
+
+function updateSuggestionHighlight() {
+  if (!els.searchSuggestions) return;
+  const btns = els.searchSuggestions.querySelectorAll('.search-suggestion-btn');
+  btns.forEach((btn, idx) => {
+    const active = idx === appState.suggestionActiveIdx;
+    btn.classList.toggle('is-highlighted', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+}
+
+function renderSearchSuggestions(rankedMatches, query) {
+  if (!els.searchSuggestions || !els.searchInput) return;
+
+  const topFive = rankedMatches.slice(0, 5);
+  appState.currentSuggestions = topFive;
+
+  if (!query || appState.isEditing || !appState.suggestionsOpen || topFive.length === 0) {
+    els.searchSuggestions.hidden = true;
+    els.searchInput.setAttribute('aria-expanded', 'false');
+    appState.suggestionActiveIdx = -1;
+    return;
+  }
+
+  els.searchSuggestions.replaceChildren();
+  topFive.forEach((entry, idx) => {
+    const { item, category } = entry;
+    const li = document.createElement('li');
+    li.setAttribute('role', 'presentation');
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `search-suggestion-btn ${idx === appState.suggestionActiveIdx ? 'is-highlighted' : ''}`.trim();
+    btn.setAttribute('role', 'option');
+    btn.setAttribute('aria-selected', String(idx === appState.suggestionActiveIdx));
+
+    const thumb = document.createElement('span');
+    thumb.className = 'suggestion-thumb';
+    if (item.photo_url) {
+      const img = document.createElement('img');
+      img.src = item.photo_url;
+      img.alt = '';
+      img.loading = 'lazy';
+      thumb.appendChild(img);
+    } else {
+      thumb.textContent = category?.icon || '🍽️';
+    }
+
+    const textWrap = document.createElement('span');
+    textWrap.className = 'suggestion-text';
+
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 'suggestion-name';
+    nameSpan.textContent = item.name_en;
+
+    const subSpan = document.createElement('span');
+    subSpan.className = 'suggestion-sub';
+    const subParts = [];
+    if (item.name_mr) subParts.push(item.name_mr);
+    if (category?.name_en) subParts.push(category.name_en);
+    subSpan.textContent = subParts.join(' · ');
+
+    textWrap.append(nameSpan, subSpan);
+
+    const meta = document.createElement('span');
+    meta.className = 'suggestion-meta';
+
+    if (item.sold_out) {
+      const sold = document.createElement('span');
+      sold.className = 'suggestion-sold';
+      sold.textContent = 'Sold out';
+      meta.appendChild(sold);
+    }
+
+    const price = document.createElement('span');
+    price.className = 'suggestion-price';
+    price.textContent = `₹${item.price_text}`;
+    meta.appendChild(price);
+
+    btn.append(thumb, textWrap, meta);
+    btn.addEventListener('mousedown', (e) => {
+      // Prevent input blur before selection fires
+      e.preventDefault();
+    });
+    btn.addEventListener('click', () => {
+      selectSearchSuggestion(entry);
+    });
+
+    li.appendChild(btn);
+    els.searchSuggestions.appendChild(li);
+  });
+
+  els.searchSuggestions.hidden = false;
+  els.searchInput.setAttribute('aria-expanded', 'true');
+}
+
 export function renderAll() {
   const menu = getCurrentMenu();
   const categories = [...(menu.categories || [])].sort((a, b) => (a.position || 0) - (b.position || 0));
   const items = [...(menu.items || [])].sort((a, b) => (a.position || 0) - (b.position || 0));
-  const query = String(appState.searchQuery || '').trim().toLowerCase();
+  const query = normalizeSearchText(appState.searchQuery);
 
   renderHeaderBannerFooter(menu.settings || SEED_MENU.settings);
 
   const visibleCategories = [];
   const itemsByCategory = new Map();
+  const rankedMatches = [];
   let matchedCount = 0;
 
   categories.forEach((cat) => {
-    const catMatches =
-      query &&
-      (`${cat.name_en || ''} ${cat.name_mr || ''}`.toLowerCase().includes(query));
-    const catItems = items.filter((item) => {
-      if (item.category_id !== cat.id) return false;
-      if (!query || catMatches) return true;
-      const haystack = `${item.name_en || ''} ${item.name_mr || ''} ${item.price_text || ''}`.toLowerCase();
-      return haystack.includes(query);
+    const scoredCatItems = [];
+    items.forEach((item) => {
+      if (item.category_id !== cat.id) return;
+      if (!query) {
+        scoredCatItems.push(item);
+        return;
+      }
+      const score = scoreMenuItem(query, item, cat);
+      if (score > 0) {
+        scoredCatItems.push({ item, score });
+        rankedMatches.push({ item, category: cat, score });
+      }
     });
 
-    if (!query || catItems.length > 0 || appState.isEditing) {
+    if (query) {
+      scoredCatItems.sort((a, b) => b.score - a.score);
+    }
+
+    const finalCatItems = query ? scoredCatItems.map((x) => x.item) : scoredCatItems;
+    if (!query || finalCatItems.length > 0 || appState.isEditing) {
       visibleCategories.push(cat);
-      itemsByCategory.set(cat.id, catItems);
-      matchedCount += catItems.length;
+      itemsByCategory.set(cat.id, finalCatItems);
+      matchedCount += finalCatItems.length;
     }
   });
+
+  rankedMatches.sort((a, b) => b.score - a.score);
+  renderSearchSuggestions(rankedMatches, query);
 
   if (els.searchClearBtn && els.searchStatus) {
     els.searchClearBtn.hidden = !query;
@@ -1232,12 +1510,57 @@ function initOwnerTrigger() {
 
 function initSearchAndTopControls() {
   if (els.searchInput) {
+    els.searchInput.addEventListener('focus', () => {
+      if (normalizeSearchText(els.searchInput.value) && !appState.isEditing) {
+        appState.suggestionsOpen = true;
+        renderAll();
+      }
+    });
+
     els.searchInput.addEventListener('input', () => {
       appState.searchQuery = els.searchInput.value;
+      appState.suggestionsOpen = Boolean(normalizeSearchText(els.searchInput.value));
+      appState.suggestionActiveIdx = -1;
       appState.activeCategoryId = null;
       renderAll();
     });
+
+    els.searchInput.addEventListener('keydown', (e) => {
+      const total = appState.currentSuggestions.length;
+      if (!appState.suggestionsOpen || total === 0) {
+        if (e.key === 'Escape' && els.searchInput.value) {
+          appState.searchQuery = '';
+          els.searchInput.value = '';
+          closeSearchSuggestions();
+          renderAll();
+        }
+        return;
+      }
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        appState.suggestionActiveIdx = (appState.suggestionActiveIdx + 1) % total;
+        updateSuggestionHighlight();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        appState.suggestionActiveIdx =
+          appState.suggestionActiveIdx <= 0 ? total - 1 : appState.suggestionActiveIdx - 1;
+        updateSuggestionHighlight();
+      } else if (e.key === 'Enter' && appState.suggestionActiveIdx >= 0) {
+        e.preventDefault();
+        selectSearchSuggestion(appState.currentSuggestions[appState.suggestionActiveIdx]);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        closeSearchSuggestions();
+      }
+    });
   }
+
+  document.addEventListener('click', (e) => {
+    if (els.searchWrap && !els.searchWrap.contains(e.target)) {
+      closeSearchSuggestions();
+    }
+  });
 
   if (els.searchClearBtn) {
     els.searchClearBtn.addEventListener('click', () => {
@@ -1246,6 +1569,7 @@ function initSearchAndTopControls() {
         els.searchInput.value = '';
         els.searchInput.focus();
       }
+      closeSearchSuggestions();
       appState.activeCategoryId = null;
       renderAll();
     });
