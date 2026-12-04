@@ -4,7 +4,7 @@
 
 const DEFAULT_CONFIG = {
   SUPABASE_URL: 'https://utlmbymhmzjkoddbuddf.supabase.co',
-  SUPABASE_ANON_KEY: 'ARYTPoJLlUtXnGPdZ5N9GZFwxt6+iNFyh5MFkpqBSuh9oYPDjshHXbXl9dYxSmYxAldXJ5RzDLY1dPvkeY/2Ng==',
+  SUPABASE_ANON_KEY: 'sb_publishable_CNt0CkL7qEsradq1U8-uYg_bzE8IXpN',
   ADMIN_FUNCTION_NAME: 'admin',
   STORAGE_BUCKET: 'menu-photos',
 };
