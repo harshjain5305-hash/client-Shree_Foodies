@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1c120d" />
+  <title>Shree Foodies Cafe — Digital Menu | Pune</title>
+  <meta
+    name="description"
+    content="Shree Foodies Cafe, Pune — Good Food · Good Mood. Pure Vegetarian Chai, Snacks, Pizzas, Rolls, Cold Drinks & Shakes."
+  />
+
+  <!-- Open Graph for WhatsApp / Social Link Previews -->
+  <meta property="og:title" content="Shree Foodies Cafe — Digital Menu" />
+  <meta
+    property="og:description"
+    content="Good Food · Good Mood — Pure Veg Chai, Snacks, Pizzas, Rolls & Cold Coffee in Pune. Order via 7219870156."
+  />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="assets/logo.png" />
+
+  <link rel="icon" type="image/png" href="assets/logo.png" />
+  <link rel="apple-touch-icon" href="assets/logo.png" />
+  <link rel="preload" as="image" href="assets/logo.png" />
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Dancing+Script:wght@700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Skip splash immediately on returning session or reduced-motion preference -->
+  <script>
+    (function () {
+      try {
+        var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (sessionStorage.getItem('sfc_splash_seen') === '1' || reduced) {
+          document.documentElement.classList.add('skip-splash');
+        }
+      } catch (_) {}
+    })();
+  </script>
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Splash Screen (plays once per session, tap anywhere to skip) -->
+  <div
+    id="splash"
+    class="splash"
+    role="region"
+    aria-label="Welcome to Shree Foodies Cafe"
+    tabindex="0"
+  >
+    <div class="splash-bulbs" aria-hidden="true">
+      <svg class="bulb-svg bulb-1" viewBox="0 0 60 110" width="46" height="86">
+        <line x1="30" y1="0" x2="30" y2="48" stroke="#8a6c45" stroke-width="2" />
+        <rect x="23" y="46" width="14" height="11" rx="3" fill="#b79c80" />
+        <path
+          class="bulb-glass"
+          d="M16 70c0-8 6-14 14-14s14 6 14 14c0 6-3 10-6 14H22c-3-4-6-8-6-14z"
+          fill="#ffd978"
+        />
+        <path d="M26 70c0-3 2-5 4-5s4 2 4 5" fill="none" stroke="#fff7d6" stroke-width="2" stroke-linecap="round" />
+      </svg>
+      <svg class="bulb-svg bulb-2" viewBox="0 0 60 130" width="52" height="104">
+        <line x1="30" y1="0" x2="30" y2="66" stroke="#8a6c45" stroke-width="2" />
+        <rect x="23" y="64" width="14" height="11" rx="3" fill="#b79c80" />
+        <path
+          class="bulb-glass"
+          d="M15 88c0-9 6.5-15 15-15s15 6 15 15c0 6-3.5 10.5-6.5 14.5h-17C18.5 98.5 15 94 15 88z"
+          fill="#f2b632"
+        />
+        <path d="M26 88c0-3 2-5 4-5s4 2 4 5" fill="none" stroke="#fff7d6" stroke-width="2" stroke-linecap="round" />
+      </svg>
+      <svg class="bulb-svg bulb-3" viewBox="0 0 60 110" width="46" height="86">
+        <line x1="30" y1="0" x2="30" y2="48" stroke="#8a6c45" stroke-width="2" />
+        <rect x="23" y="46" width="14" height="11" rx="3" fill="#b79c80" />
+        <path
+          class="bulb-glass"
+          d="M16 70c0-8 6-14 14-14s14 6 14 14c0 6-3 10-6 14H22c-3-4-6-8-6-14z"
+          fill="#ffd978"
+        />
+        <path d="M26 70c0-3 2-5 4-5s4 2 4 5" fill="none" stroke="#fff7d6" stroke-width="2" stroke-linecap="round" />
+      </svg>
+    </div>
+
+    <div class="splash-center">
+      <div class="splash-logo-ring">
+        <img src="assets/logo.png" alt="Shree Foodies Cafe logo" class="splash-logo" width="128" height="128" />
+      </div>
+
+      <p class="splash-brand" aria-label="Shree Foodies">
+        <span class="splash-letter" style="--i:0">S</span><span class="splash-letter" style="--i:1">h</span><span class="splash-letter" style="--i:2">r</span><span class="splash-letter" style="--i:3">e</span><span class="splash-letter" style="--i:4">e</span><span class="splash-letter space" style="--i:5">&nbsp;</span><span class="splash-letter" style="--i:6">F</span><span class="splash-letter" style="--i:7">o</span><span class="splash-letter" style="--i:8">o</span><span class="splash-letter" style="--i:9">d</span><span class="splash-letter" style="--i:10">i</span><span class="splash-letter" style="--i:11">e</span><span class="splash-letter" style="--i:12">s</span>
+      </p>
+      <p class="splash-script">Cafe</p>
+      <p class="splash-tagline">Good Food · Good Mood</p>
+
+      <div class="splash-cup-wrap" aria-hidden="true">
+        <svg class="splash-cup-svg" viewBox="0 0 100 84" width="84" height="70">
+          <!-- Animated rising steam curls -->
+          <path
+            class="steam-path steam-1"
+            d="M39 34 C34 25, 45 19, 39 9"
+            fill="none"
+            stroke="#ffd978"
+            stroke-width="2.2"
+            stroke-linecap="round"
+          />
+          <path
+            class="steam-path steam-2"
+            d="M52 32 C47 22, 58 16, 52 5"
+            fill="none"
+            stroke="#f2b632"
+            stroke-width="2.4"
+            stroke-linecap="round"
+          />
+          <path
+            class="steam-path steam-3"
+            d="M64 35 C60 27, 69 22, 64 13"
+            fill="none"
+            stroke="#ffd978"
+            stroke-width="2"
+            stroke-linecap="round"
+          />
+          <!-- Cup -->
+          <path
+            d="M24 41 H72 V55 C72 67 62 74 48 74 C34 74 24 67 24 55 Z"
+            fill="#2a1b13"
+            stroke="#f2b632"
+            stroke-width="2.4"
+          />
+          <path
+            d="M72 45 H78 C83 45 86 49 86 53.5 C86 58 83 62 78 62 H71"
+            fill="none"
+            stroke="#f2b632"
+            stroke-width="2.4"
+            stroke-linecap="round"
+          />
+          <line x1="18" y1="77" x2="78" y2="77" stroke="#b79c80" stroke-width="2.2" stroke-linecap="round" />
+        </svg>
+      </div>
+    </div>
+
+    <span class="splash-skip-hint">Tap anywhere to skip</span>
+  </div>
+
+  <!-- Owner Editing Bar (visible only in Owner Mode) -->
+  <div id="owner-bar" class="owner-bar" hidden>
+    <div class="owner-bar-inner">
+      <div class="owner-badge">
+        <span class="owner-dot" aria-hidden="true"></span>
+        <span>Editing Menu</span>
+      </div>
+      <div class="owner-bar-actions">
+        <button type="button" id="btn-qr-tool" class="btn-bar">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <path fill="currentColor" d="M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h8v8H3v-8zm2 2v4h4v-4H5zm10 0h2v2h-2v-2zm4-2h2v4h-2v-4zm-4 6h4v2h-4v-2zm4-2h2v4h-2v-4zm-6-4h2v2h-2v-2z" />
+          </svg>
+          <span>QR code</span>
+        </button>
+        <button type="button" id="btn-owner-logout" class="btn-bar btn-bar-outline">Logout</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sticky Mini Header (appears on scroll) -->
+  <div id="mini-header" class="mini-header" aria-hidden="true">
+    <div class="mini-header-inner">
+      <div class="mini-brand">
+        <img src="assets/logo.png" alt="" class="mini-logo" width="32" height="32" />
+        <span id="mini-cafe-name" class="mini-title">Shree Foodies Cafe</span>
+      </div>
+      <a id="mini-call-link" href="tel:7219870156" class="mini-call-pill">
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+          <path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1l-2.22 2.2z" />
+        </svg>
+        <span>Call</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Compact Hero Header -->
+  <header id="hero-header" class="hero-header">
+    <div class="hero-inner">
+      <div class="hero-logo-wrap">
+        <img
+          src="assets/logo.png"
+          alt="Shree Foodies Cafe logo"
+          class="hero-logo"
+          width="88"
+          height="88"
+        />
+      </div>
+
+      <div class="hero-copy">
+        <div class="hero-badges-row">
+          <span class="veg-chip">Pure Veg · Pune</span>
+        </div>
+        <h1 id="cafe-name" class="hero-title">Shree Foodies Cafe</h1>
+        <p id="cafe-tagline-view" class="hero-tagline">Good Food · Good Mood</p>
+        <input
+          id="cafe-tagline-input"
+          class="inline-edit-input inline-tagline"
+          type="text"
+          maxlength="80"
+          aria-label="Cafe tagline"
+          hidden
+        />
+      </div>
+
+      <div class="hero-actions">
+        <a id="hero-call-btn" href="tel:7219870156" class="pill-btn pill-gold">
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+            <path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1l-2.22 2.2z" />
+          </svg>
+          <span>Call to order</span>
+          <span id="hero-phone-text" class="pill-sub">7219870156</span>
+        </a>
+
+        <div id="hero-phone-edit-wrap" class="inline-phone-wrap" hidden>
+          <label for="cafe-phone-input" class="sr-only">Order phone number</label>
+          <span class="phone-prefix">📞</span>
+          <input
+            id="cafe-phone-input"
+            class="inline-edit-input inline-phone"
+            type="tel"
+            maxlength="20"
+            placeholder="Phone number"
+          />
+        </div>
+
+        <a
+          id="hero-ig-btn"
+          href="https://www.instagram.com/shree.foodies/"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="pill-btn pill-outline"
+        >
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+            <path fill="currentColor" d="M7.5 2h9A5.5 5.5 0 0 1 22 7.5v9a5.5 5.5 0 0 1-5.5 5.5h-9A5.5 5.5 0 0 1 2 16.5v-9A5.5 5.5 0 0 1 7.5 2zm0 2A3.5 3.5 0 0 0 4 7.5v9A3.5 3.5 0 0 0 7.5 20h9a3.5 3.5 0 0 0 3.5-3.5v-9A3.5 3.5 0 0 0 16.5 4h-9zm9.75 1.5a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" />
+          </svg>
+          <span id="hero-ig-text">@shree.foodies</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Sentinel to toggle sticky mini header cleanly -->
+  <div id="hero-sentinel" class="hero-sentinel" aria-hidden="true"></div>
+
+  <!-- Sticky Category Navigation -->
+  <nav id="category-bar" class="category-bar" aria-label="Menu categories">
+    <div id="category-chips" class="category-chips" role="tablist">
+      <!-- Populated dynamically -->
+    </div>
+  </nav>
+
+  <!-- Main Menu Content -->
+  <main id="menu-main" class="menu-main">
+    <!-- Offline / Cache notice (shown only if Supabase failed and fallback/cache is used) -->
+    <div id="offline-banner" class="offline-banner" role="status" hidden>
+      <span id="offline-banner-text">Showing saved menu (offline mode)</span>
+    </div>
+
+    <!-- Extra Cheese Banner -->
+    <section id="promo-banner" class="promo-banner" aria-label="Add-on note">
+      <span class="promo-icon" aria-hidden="true">🧀</span>
+      <div class="promo-copy">
+        <p id="banner-note-view" class="promo-text">Extra Cheese for all +₹10</p>
+        <p id="banner-note-mr-view" class="promo-text-mr" lang="mr">सर्वांसाठी एक्स्ट्रा चीज +₹10</p>
+        <input
+          id="banner-note-input"
+          class="inline-edit-input inline-banner"
+          type="text"
+          maxlength="140"
+          aria-label="Extra note banner"
+          placeholder="English | मराठी (optional)"
+          hidden
+        />
+      </div>
+    </section>
+
+    <!-- Menu Sections Container (starts with skeletons) -->
+    <div id="menu-sections" class="menu-sections">
+      <div class="skeleton-wrap" aria-busy="true" aria-label="Loading menu">
+        <div class="skeleton-heading"></div>
+        <div class="menu-grid">
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Owner-only Add Category Button -->
+    <div id="add-category-wrap" class="add-category-wrap" hidden>
+      <button type="button" id="btn-add-category" class="btn-add-category">
+        <span>＋ Add category</span>
+      </button>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer id="site-footer" class="site-footer">
+    <div class="footer-inner">
+      <p id="footer-line-1" class="footer-vibe">Tasty Bites… Happy Vibes!</p>
+      <p id="footer-line-2" class="footer-thanks">Thank You! Visit Again</p>
+      <input
+        id="footer-text-input"
+        class="inline-edit-input inline-footer"
+        type="text"
+        maxlength="140"
+        aria-label="Footer message"
+        hidden
+      />
+      <div class="footer-meta">
+        <span>100% Pure Vegetarian</span>
+        <span aria-hidden="true">·</span>
+        <span>Pune</span>
+        <span aria-hidden="true">·</span>
+        <button type="button" id="owner-login-trigger" class="owner-link">Owner</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Floating Call-to-Order Button -->
+  <a id="fab-call" href="tel:7219870156" class="fab-call" aria-label="Call to order 7219870156">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1l-2.22 2.2z" />
+    </svg>
+    <span>Call to order</span>
+  </a>
+
+  <!-- Sticky Bottom Owner Save Bar -->
+  <div id="owner-save-bar" class="owner-save-bar" hidden>
+    <div class="owner-save-inner">
+      <span id="save-status-text" class="save-status-text">No unsaved changes</span>
+      <div class="save-bar-buttons">
+        <button type="button" id="btn-discard-changes" class="btn-discard" disabled>Discard</button>
+        <button type="button" id="btn-save-changes" class="btn-save" disabled>Save changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Photo Lightbox Modal -->
+  <div
+    id="lightbox"
+    class="lightbox"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="lightbox-title"
+    hidden
+  >
+    <div class="lightbox-backdrop" data-close-lightbox></div>
+    <div class="lightbox-panel">
+      <button
+        type="button"
+        id="lightbox-close"
+        class="lightbox-close"
+        aria-label="Close photo viewer"
+      >
+        ✕
+      </button>
+
+      <div id="lightbox-stage" class="lightbox-stage">
+        <button
+          type="button"
+          id="lightbox-prev"
+          class="lightbox-nav lightbox-prev"
+          aria-label="Previous item"
+        >
+          ‹
+        </button>
+
+        <div id="lightbox-media" class="lightbox-media">
+          <!-- Img or placeholder injected safely -->
+        </div>
+
+        <button
+          type="button"
+          id="lightbox-next"
+          class="lightbox-nav lightbox-next"
+          aria-label="Next item"
+        >
+          ›
+        </button>
+      </div>
+
+      <div class="lightbox-info">
+        <div class="lightbox-titles">
+          <p id="lightbox-cat" class="lightbox-cat"></p>
+          <h2 id="lightbox-title" class="lightbox-title"></h2>
+          <p id="lightbox-title-mr" class="lightbox-title-mr" lang="mr"></p>
+        </div>
+        <div id="lightbox-prices" class="lightbox-prices"></div>
+      </div>
+      <p id="lightbox-counter" class="lightbox-counter"></p>
+    </div>
+  </div>
+
+  <!-- Owner Login Modal -->
+  <div
+    id="login-modal"
+    class="modal-overlay"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="login-modal-title"
+    hidden
+  >
+    <div class="modal-backdrop" data-close-login></div>
+    <div id="login-card" class="modal-card">
+      <div class="modal-head">
+        <h2 id="login-modal-title" class="modal-title">Owner Login</h2>
+        <button type="button" class="modal-close-btn" data-close-login aria-label="Close login">✕</button>
+      </div>
+      <p class="modal-desc">Enter the admin password to edit the menu inline.</p>
+
+      <form id="login-form" novalidate>
+        <label for="admin-password-input" class="field-label">Admin Password</label>
+        <div class="password-wrap">
+          <input
+            id="admin-password-input"
+            type="password"
+            autocomplete="current-password"
+            placeholder="Enter password"
+            required
+          />
+          <button
+            type="button"
+            id="toggle-password-btn"
+            class="toggle-pw-btn"
+            aria-label="Show password"
+            aria-pressed="false"
+          >
+            👁
+          </button>
+        </div>
+        <p id="login-error-msg" class="form-error" role="alert" hidden></p>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" data-close-login>Cancel</button>
+          <button type="submit" id="login-submit-btn" class="btn-primary">Unlock Menu</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- In-page Confirmation Modal (replaces alert/confirm) -->
+  <div
+    id="confirm-modal"
+    class="modal-overlay"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="confirm-modal-title"
+    hidden
+  >
+    <div class="modal-backdrop" data-confirm-cancel></div>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="confirm-modal-title" class="modal-title">Confirm action</h2>
+        <button type="button" class="modal-close-btn" data-confirm-cancel aria-label="Close confirmation">✕</button>
+      </div>
+      <p id="confirm-modal-message" class="modal-desc"></p>
+      <div class="modal-actions">
+        <button type="button" id="confirm-cancel-btn" class="btn-secondary" data-confirm-cancel>Cancel</button>
+        <button type="button" id="confirm-ok-btn" class="btn-danger">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- QR Code Tool Modal (Owner Mode) -->
+  <div
+    id="qr-modal"
+    class="modal-overlay"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="qr-modal-title"
+    hidden
+  >
+    <div class="modal-backdrop" data-close-qr></div>
+    <div class="modal-card modal-card-qr">
+      <div class="modal-head">
+        <h2 id="qr-modal-title" class="modal-title">Table QR Code</h2>
+        <button type="button" class="modal-close-btn" data-close-qr aria-label="Close QR tool">✕</button>
+      </div>
+      <p class="modal-desc">Print this high-resolution QR code for your cafe tables.</p>
+
+      <label for="qr-url-input" class="field-label">Menu Website URL</label>
+      <input id="qr-url-input" type="url" class="text-input" placeholder="https://..." />
+
+      <label class="checkbox-row">
+        <input type="checkbox" id="qr-logo-toggle" checked />
+        <span>Include cafe logo in center</span>
+      </label>
+
+      <div class="qr-preview-box">
+        <canvas id="qr-preview-canvas" width="280" height="280" aria-label="QR code preview"></canvas>
+      </div>
+      <p id="qr-error-msg" class="form-error" role="alert" hidden></p>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" data-close-qr>Close</button>
+        <button type="button" id="btn-qr-download" class="btn-primary">Download PNG (1024px)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
