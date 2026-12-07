@@ -100,6 +100,8 @@ export const appState = {
   suggestionsOpen: false,
   suggestionActiveIdx: -1,
   currentSuggestions: [],
+  cart: new Map(), // cartKey -> { key, itemId, name_en, sizeLabel, unitPrice, qty }
+  orderType: 'Dine-in',
 };
 
 const els = {
@@ -140,6 +142,21 @@ const els = {
   ownerLoginTrigger: document.getElementById('owner-login-trigger'),
   fabTop: document.getElementById('fab-top'),
   fabCall: document.getElementById('fab-call'),
+  cartBar: document.getElementById('cart-bar'),
+  cartBarCount: document.getElementById('cart-bar-count'),
+  cartBarTotal: document.getElementById('cart-bar-total'),
+  btnClearCart: document.getElementById('btn-clear-cart'),
+  btnOpenCheckout: document.getElementById('btn-open-checkout'),
+  checkoutModal: document.getElementById('checkout-modal'),
+  checkoutItemsList: document.getElementById('checkout-items-list'),
+  checkoutGrandTotal: document.getElementById('checkout-grand-total'),
+  orderTypeDineIn: document.getElementById('order-type-dinein'),
+  orderTypeTakeaway: document.getElementById('order-type-takeaway'),
+  checkoutTableWrap: document.getElementById('checkout-table-wrap'),
+  checkoutTableInput: document.getElementById('checkout-table-input'),
+  checkoutNameInput: document.getElementById('checkout-name-input'),
+  checkoutNoteInput: document.getElementById('checkout-note-input'),
+  btnSendWhatsapp: document.getElementById('btn-send-whatsapp'),
   ownerSaveBar: document.getElementById('owner-save-bar'),
   toastRegion: document.getElementById('toast-region'),
   confirmModal: document.getElementById('confirm-modal'),
@@ -1001,6 +1018,66 @@ function createMenuCard(item, indexInCat, category) {
     priceChip.className = 'price-chip';
     priceChip.textContent = `₹${parsed.prices[safeIdx]}`;
 
+    const priceActionRow = document.createElement('div');
+    priceActionRow.className = 'card-price-action-row';
+
+    const cartSlot = document.createElement('div');
+    cartSlot.className = 'card-cart-slot';
+
+    const renderCardCartSlot = (sizeIdx) => {
+      cartSlot.replaceChildren();
+      if (item.sold_out) return;
+
+      const sizeLabel = parsed.hasVariants ? parsed.sizes[sizeIdx] : '';
+      const unitPrice = Number(String(parsed.prices[sizeIdx] || '0').replace(/[^\d.]/g, '')) || 0;
+      const key = getCartKey(item.id, sizeLabel);
+      const entry = appState.cart.get(key);
+      const qty = entry ? entry.qty : 0;
+
+      if (qty <= 0) {
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.className = 'btn-card-add';
+        addBtn.textContent = '＋ Add';
+        addBtn.setAttribute('aria-label', `Add ${item.name_en}${sizeLabel ? ` ${sizeLabel}` : ''} to order`);
+        addBtn.addEventListener('click', () => {
+          changeCartQty({ key, itemId: item.id, name_en: item.name_en, sizeLabel, unitPrice }, 1);
+          renderCardCartSlot(sizeIdx);
+        });
+        cartSlot.appendChild(addBtn);
+      } else {
+        const stepper = document.createElement('div');
+        stepper.className = 'qty-stepper';
+
+        const minusBtn = document.createElement('button');
+        minusBtn.type = 'button';
+        minusBtn.className = 'qty-btn';
+        minusBtn.textContent = '−';
+        minusBtn.setAttribute('aria-label', `Decrease ${item.name_en} quantity`);
+        minusBtn.addEventListener('click', () => {
+          changeCartQty({ key, itemId: item.id, name_en: item.name_en, sizeLabel, unitPrice }, -1);
+          renderCardCartSlot(sizeIdx);
+        });
+
+        const valSpan = document.createElement('span');
+        valSpan.className = 'qty-val';
+        valSpan.textContent = String(qty);
+
+        const plusBtn = document.createElement('button');
+        plusBtn.type = 'button';
+        plusBtn.className = 'qty-btn';
+        plusBtn.textContent = '＋';
+        plusBtn.setAttribute('aria-label', `Increase ${item.name_en} quantity`);
+        plusBtn.addEventListener('click', () => {
+          changeCartQty({ key, itemId: item.id, name_en: item.name_en, sizeLabel, unitPrice }, 1);
+          renderCardCartSlot(sizeIdx);
+        });
+
+        stepper.append(minusBtn, valSpan, plusBtn);
+        cartSlot.appendChild(stepper);
+      }
+    };
+
     if (parsed.hasVariants) {
       const toggle = document.createElement('div');
       toggle.className = 'size-toggle';
@@ -1021,6 +1098,7 @@ function createMenuCard(item, indexInCat, category) {
             b.classList.toggle('is-active', active);
             b.setAttribute('aria-pressed', String(active));
           });
+          renderCardCartSlot(idx);
         });
         toggle.appendChild(szBtn);
       });
@@ -1028,7 +1106,9 @@ function createMenuCard(item, indexInCat, category) {
       footerRow.appendChild(toggle);
     }
 
-    footerRow.appendChild(priceChip);
+    renderCardCartSlot(safeIdx);
+    priceActionRow.append(priceChip, cartSlot);
+    footerRow.appendChild(priceActionRow);
     body.appendChild(footerRow);
   }
 
@@ -1826,12 +1906,230 @@ function registerServiceWorker() {
 }
 
 // =========================================================
+// CUSTOMER CART & WHATSAPP ORDER CHECKOUT
+// =========================================================
+function getCartKey(itemId, sizeLabel) {
+  return sizeLabel ? `${itemId}::${sizeLabel}` : itemId;
+}
+
+function getCartTotals() {
+  let count = 0;
+  let total = 0;
+  for (const entry of appState.cart.values()) {
+    count += entry.qty;
+    total += entry.qty * entry.unitPrice;
+  }
+  return { count, total };
+}
+
+function changeCartQty(itemMeta, delta) {
+  const existing = appState.cart.get(itemMeta.key);
+  const nextQty = (existing ? existing.qty : 0) + delta;
+  if (nextQty <= 0) {
+    appState.cart.delete(itemMeta.key);
+  } else {
+    appState.cart.set(itemMeta.key, { ...itemMeta, qty: nextQty });
+  }
+  updateCartBar();
+  if (!els.checkoutModal.hidden) {
+    renderCheckoutModal();
+  }
+}
+
+function updateCartBar() {
+  if (!els.cartBar) return;
+  const { count, total } = getCartTotals();
+  const visible = count > 0 && !appState.isEditing;
+  els.cartBar.hidden = !visible;
+  document.body.classList.toggle('has-cart', visible);
+
+  if (visible) {
+    els.cartBarCount.textContent = `${count} ${count === 1 ? 'item' : 'items'}`;
+    els.cartBarTotal.textContent = `₹${total}`;
+  } else if (!els.checkoutModal.hidden) {
+    closeCheckoutModal();
+  }
+}
+
+function renderCheckoutModal() {
+  if (!els.checkoutItemsList) return;
+  els.checkoutItemsList.replaceChildren();
+  const { total } = getCartTotals();
+
+  for (const entry of appState.cart.values()) {
+    const row = document.createElement('div');
+    row.className = 'checkout-item-row';
+
+    const info = document.createElement('div');
+    info.className = 'checkout-item-info';
+    const nameEl = document.createElement('span');
+    nameEl.className = 'checkout-item-name';
+    nameEl.textContent = entry.sizeLabel ? `${entry.name_en} (${entry.sizeLabel})` : entry.name_en;
+    const subEl = document.createElement('span');
+    subEl.className = 'checkout-item-sub';
+    subEl.textContent = `₹${entry.unitPrice} each`;
+    info.append(nameEl, subEl);
+
+    const right = document.createElement('div');
+    right.className = 'checkout-item-right';
+
+    const stepper = document.createElement('div');
+    stepper.className = 'qty-stepper';
+
+    const minusBtn = document.createElement('button');
+    minusBtn.type = 'button';
+    minusBtn.className = 'qty-btn';
+    minusBtn.textContent = '−';
+    minusBtn.setAttribute('aria-label', `Decrease ${entry.name_en}`);
+    minusBtn.addEventListener('click', () => {
+      changeCartQty(entry, -1);
+      renderAll();
+    });
+
+    const val = document.createElement('span');
+    val.className = 'qty-val';
+    val.textContent = String(entry.qty);
+
+    const plusBtn = document.createElement('button');
+    plusBtn.type = 'button';
+    plusBtn.className = 'qty-btn';
+    plusBtn.textContent = '＋';
+    plusBtn.setAttribute('aria-label', `Increase ${entry.name_en}`);
+    plusBtn.addEventListener('click', () => {
+      changeCartQty(entry, 1);
+      renderAll();
+    });
+
+    stepper.append(minusBtn, val, plusBtn);
+
+    const linePrice = document.createElement('span');
+    linePrice.className = 'checkout-line-price';
+    linePrice.textContent = `₹${entry.qty * entry.unitPrice}`;
+
+    right.append(stepper, linePrice);
+    row.append(info, right);
+    els.checkoutItemsList.appendChild(row);
+  }
+
+  els.checkoutGrandTotal.textContent = `₹${total}`;
+}
+
+function openCheckoutModal() {
+  if (appState.cart.size === 0) return;
+  renderCheckoutModal();
+  els.checkoutModal.hidden = false;
+  document.body.classList.add('modal-open');
+  window.setTimeout(() => els.btnSendWhatsapp?.focus(), 30);
+}
+
+function closeCheckoutModal() {
+  if (!els.checkoutModal || els.checkoutModal.hidden) return;
+  els.checkoutModal.hidden = true;
+  if (
+    els.lightbox.hidden &&
+    els.confirmModal.hidden &&
+    document.getElementById('login-modal').hidden &&
+    document.getElementById('qr-modal').hidden
+  ) {
+    document.body.classList.remove('modal-open');
+  }
+}
+
+export function buildWhatsAppOrderUrl() {
+  const settings = getCurrentMenu().settings || SEED_MENU.settings;
+  const rawDigits = String(settings.phone || '7219870156').replace(/\D/g, '');
+  const waNumber = rawDigits.length === 10 ? `91${rawDigits}` : rawDigits || '917219870156';
+  const cafeName = settings.name || 'Shree Foodies Cafe';
+
+  const tableNo = els.checkoutTableInput?.value.trim() || '';
+  const customerName = els.checkoutNameInput?.value.trim() || '';
+  const note = els.checkoutNoteInput?.value.trim() || '';
+
+  const lines = [`*New Order — ${cafeName}*`];
+  if (appState.orderType === 'Dine-in') {
+    lines.push(tableNo ? `Order Type: Dine-in (${tableNo})` : 'Order Type: Dine-in');
+  } else {
+    lines.push('Order Type: Takeaway');
+  }
+  if (customerName) lines.push(`Customer: ${customerName}`);
+
+  lines.push('', '*Items:*');
+  let idx = 1;
+  let total = 0;
+  for (const entry of appState.cart.values()) {
+    const lineTotal = entry.qty * entry.unitPrice;
+    total += lineTotal;
+    const label = entry.sizeLabel ? `${entry.name_en} (${entry.sizeLabel})` : entry.name_en;
+    lines.push(`${idx}. ${label} × ${entry.qty} — ₹${lineTotal}`);
+    idx += 1;
+  }
+
+  lines.push('', `*Total: ₹${total}*`);
+  if (note) lines.push(`Note: ${note}`);
+
+  return `https://wa.me/${waNumber}?text=${encodeURIComponent(lines.join('\n'))}`;
+}
+
+function initCartControls() {
+  if (els.btnClearCart) {
+    els.btnClearCart.addEventListener('click', () => {
+      appState.cart.clear();
+      updateCartBar();
+      renderAll();
+      showToast('Order cleared');
+    });
+  }
+
+  if (els.btnOpenCheckout) {
+    els.btnOpenCheckout.addEventListener('click', openCheckoutModal);
+  }
+
+  if (els.checkoutModal) {
+    els.checkoutModal.querySelectorAll('[data-close-checkout]').forEach((el) => {
+      el.addEventListener('click', closeCheckoutModal);
+    });
+  }
+
+  if (els.orderTypeDineIn && els.orderTypeTakeaway) {
+    const setType = (type) => {
+      appState.orderType = type;
+      const isDineIn = type === 'Dine-in';
+      els.orderTypeDineIn.classList.toggle('is-active', isDineIn);
+      els.orderTypeDineIn.setAttribute('aria-pressed', String(isDineIn));
+      els.orderTypeTakeaway.classList.toggle('is-active', !isDineIn);
+      els.orderTypeTakeaway.setAttribute('aria-pressed', String(!isDineIn));
+      if (els.checkoutTableWrap) {
+        els.checkoutTableWrap.hidden = !isDineIn;
+      }
+    };
+    els.orderTypeDineIn.addEventListener('click', () => setType('Dine-in'));
+    els.orderTypeTakeaway.addEventListener('click', () => setType('Takeaway'));
+  }
+
+  if (els.btnSendWhatsapp) {
+    els.btnSendWhatsapp.addEventListener('click', () => {
+      if (appState.cart.size === 0) return;
+      const url = buildWhatsAppOrderUrl();
+      window.open(url, '_blank', 'noopener,noreferrer');
+    });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && els.checkoutModal && !els.checkoutModal.hidden) {
+      e.preventDefault();
+      closeCheckoutModal();
+    }
+  });
+}
+
+// =========================================================
 // BOOTSTRAP
 // =========================================================
 registerServiceWorker();
 initSplash();
 initStickyObservers();
 initSearchAndTopControls();
+initCartControls();
 initLightboxEvents();
 initOwnerTrigger();
 initConnectivityAndErrorSafety();

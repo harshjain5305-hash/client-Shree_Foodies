@@ -466,6 +466,73 @@
     <span>Call to order</span>
   </a>
 
+  <!-- Sticky Bottom Customer Cart Bar -->
+  <div id="cart-bar" class="cart-bar" hidden>
+    <div class="cart-bar-inner">
+      <div class="cart-bar-summary">
+        <span id="cart-bar-count" class="cart-bar-count">0 items</span>
+        <span class="cart-bar-dot" aria-hidden="true">·</span>
+        <span id="cart-bar-total" class="cart-bar-total">₹0</span>
+      </div>
+      <div class="cart-bar-actions">
+        <button type="button" id="btn-clear-cart" class="btn-cart-clear" aria-label="Clear order">✕</button>
+        <button type="button" id="btn-open-checkout" class="btn-cart-buy">
+          <span>Buy</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Customer Order / WhatsApp Checkout Modal -->
+  <div
+    id="checkout-modal"
+    class="modal-overlay"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="checkout-modal-title"
+    hidden
+  >
+    <div class="modal-backdrop" data-close-checkout></div>
+    <div class="modal-card modal-card-checkout">
+      <div class="modal-head">
+        <h2 id="checkout-modal-title" class="modal-title">Your Order</h2>
+        <button type="button" class="modal-close-btn" data-close-checkout aria-label="Close order summary">✕</button>
+      </div>
+
+      <div id="checkout-items-list" class="checkout-items-list"></div>
+
+      <div class="checkout-total-row">
+        <span>Total</span>
+        <strong id="checkout-grand-total" class="checkout-grand-total">₹0</strong>
+      </div>
+
+      <div class="checkout-type-row" role="group" aria-label="Order type">
+        <button type="button" id="order-type-dinein" class="order-type-btn is-active" aria-pressed="true">Dine-in</button>
+        <button type="button" id="order-type-takeaway" class="order-type-btn" aria-pressed="false">Takeaway</button>
+      </div>
+
+      <div class="checkout-fields">
+        <div id="checkout-table-wrap">
+          <label for="checkout-table-input" class="field-label">Table No. (optional)</label>
+          <input id="checkout-table-input" class="text-input" type="text" maxlength="20" placeholder="e.g. Table 4" />
+        </div>
+        <div>
+          <label for="checkout-name-input" class="field-label">Your Name (optional)</label>
+          <input id="checkout-name-input" class="text-input" type="text" maxlength="40" placeholder="e.g. Rahul" />
+        </div>
+        <div>
+          <label for="checkout-note-input" class="field-label">Note (optional)</label>
+          <input id="checkout-note-input" class="text-input" type="text" maxlength="100" placeholder="e.g. Extra cheese, less spicy" />
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" data-close-checkout>Add more</button>
+        <button type="button" id="btn-send-whatsapp" class="btn-primary">Order on WhatsApp</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Sticky Bottom Owner Save Bar -->
   <div id="owner-save-bar" class="owner-save-bar" hidden>
     <div class="owner-save-inner">
